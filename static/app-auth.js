@@ -1312,7 +1312,8 @@ emitted = target;
           students: '授权学生', asks: '累计提问', chain: '追问/改问', challenge: '质疑/修正',
           avg: '平均提问字数', student: '学生', cls: '班级', questions: '提问', follow: '追问',
           revise: '改问', regen: '重生成', challengeC: '质疑', fixC: '修正', sessions: '会话',
-          na: '待授权', privacy: '只显示学生授权上传的结构化数字，对话原文与理由原文不上传、不可见。'
+          na: '待授权', privacy: '只显示学生授权上传的结构化数字，对话原文与理由原文不上传、不可见。',
+          emptySnap: '空快照·待续传'
         },
         en: {
           title: 'Inquiry chain · shared summaries (class of 2024+)',
@@ -1321,7 +1322,8 @@ emitted = target;
           students: 'Students', asks: 'Total questions', chain: 'Follow-ups / revisions', challenge: 'Challenges / fixes',
           avg: 'Avg. question length', student: 'Student', cls: 'Class', questions: 'Questions', follow: 'Follow-ups',
           revise: 'Revisions', regen: 'Regens', challengeC: 'Challenges', fixC: 'Fixes', sessions: 'Sessions',
-          na: 'Not shared', privacy: 'Only structured numbers that students chose to share are shown. Question text and reasons are never uploaded or visible.'
+          na: 'Not shared', privacy: 'Only structured numbers that students chose to share are shown. Question text and reasons are never uploaded or visible.',
+          emptySnap: 'empty snapshot · resyncing'
         }
       };
       function qcT(k) { var d = QC_TXT[avLang()] || QC_TXT.zh; return d[k] || QC_TXT.zh[k] || k; }
@@ -1346,8 +1348,11 @@ emitted = target;
           var ts = toMs(e.ts);
           if (ts && ts <= ancEnd) return;
           var d = qcDetail(e), num = function (k) { var v = Number(d[k]); return isFinite(v) && v >= 0 ? v : 0; };
+          /* v170：detail 缺失（v156 时代上传时被网关摘掉 / 兜底裸插）= 空快照。
+             「真的是 0」和「没传上来」必须区分开，否则教师会误以为学生没有学习行为。 */
+          var emptySnap = !Object.keys(d).length;
           var row = {
-            uid: String(e.uid), profile: p, ts: ts,
+            uid: String(e.uid), profile: p, ts: ts, empty: emptySnap,
             n: num('n'), turns: num('turns'), follow: num('follow'), revise: num('revise'),
             regen: num('regen'), challenge: num('challenge'), fix: num('fix'),
             sessions: num('sessions'), avgq: num('avgq'), rv: num('rv')
@@ -1382,7 +1387,9 @@ emitted = target;
             return '<th>' + esc(qcT(k)) + '</th>';
           }).join('') + '<th>' + esc(qcT('avg')) + '</th></tr></thead><tbody>';
         rows.sort(function (a, b) { return b.n - a.n; }).forEach(function (r) {
-          h += '<tr><td>' + esc(r.profile.name) + '</td><td>' + esc(r.profile.cls) + '</td>'
+          h += '<tr><td>' + esc(r.profile.name)
+          + (r.empty ? '<span class="qc-na">' + esc(qcT('emptySnap')) + '</span>' : '')
+          + '</td><td>' + esc(r.profile.cls) + '</td>'
             + [r.n, r.follow, r.revise, r.regen, r.challenge, r.fix, r.sessions].map(function (v) {
               return '<td class="num">' + v + '</td>';
             }).join('') + '<td class="num">' + r.avgq + '</td></tr>';

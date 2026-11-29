@@ -3792,3 +3792,7 @@ body.dark:not(.light) .avb-fill { opacity: .9; }
 }
 /* v156 · 教师端成果链授权摘要 */
 .avb-cap { font-size: 11px; color: var(--muted); line-height: 1.7; margin-top: 10px; }
+
+/* v170 · 成果链授权摘要「空快照」角标：detail 缺失的旧版上传，学生端打开页面即自动补传 */
+.qc-na { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 8px;
+  font-size: 10px; color: #b45309; background: rgba(245, 158, 11, 0.14); vertical-align: 1px; }

@@ -369,6 +369,12 @@
   applyLabels();
   bind();
   renderAll();
+  // v170：打开页面即续传 —— 已授权且数字有变时自动补传最新脱敏快照。
+  // 此前续传只挂在「答疑发送成功」与「质疑/修正保存」两个时机，学生若长期不再提问，
+  // 云端最新快照可能停在旧版（v156 时代 detail 被网关摘掉的空快照）上，
+  // 教师端「授权摘要」就一直显示 0。resyncShare 自带 sig 比对 + 60 秒节流，
+  // 反复加载/刷新不会刷事件表，数字没变就一秒安静返回。
+  try { resyncShare(); } catch (e) {}
   try { window.addEventListener('ibk:lang', function () { applyLabels(); renderAll(); }); } catch (e) {}
   // 供外部（答疑发送成功后）刷新统计，也供验收脚本调用；
   // v157：resync 供答疑发送成功后调用 —— 已授权且数字有变时自动续传快照

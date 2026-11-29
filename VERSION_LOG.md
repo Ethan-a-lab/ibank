@@ -773,6 +773,13 @@ python _private/site_files.py baseline
   ④ **验证**：`node --check` 全过；新增 `_private/accept_v169_report.mjs` **27/27 全过**（静态接线 11 项 + 注入事件后 `__ibankReportDump` 口径 7 项 + 无头 Edge 实点按钮→下载→文件内容断言 7 项 + 零异常，其中下载文件断言含「未经过云端」声明与 ≥3 条规则建议）；回归 `accept_v156.mjs` 38/39、`accept_v161_case_cards.mjs` 28/29——两处唯一失败均为旧脚本**写死版本号的过期断言**（`?v=15[6-9]`、`ibank-v4[6-9]`，现站已到 ?v=168 / SW v53，改动前就永远不可能再通过），非本次回归。
   ⑤ 本地 commit，未 push（push 由用户自己做）。
 
+- **v170（2026-11-29，成果链授权摘要「教师端全 0」修复）**：用户报告周龙伟（金融2403）明明有学习数据，教师端「探究成果链·授权摘要」却全是 0。排查结论：授权链路本身是通的（该生已在授权列表），坏在**续传时机**——v157 的续传只挂在「答疑发送成功」（app-core）与「质疑/修正保存」（qa-chain）两个时机，学生若长期不再提问，云端按 uid 取的「最新一条快照」就永远停留在 v156 时代的空快照上（当时 detail 列被网关摘掉后才入库），教师端便一直显示 0。
+  ① **学生端 `static/qa-chain.js`**：初始化序列（bind → renderAll）末尾加 `resyncShare()`——**打开页面即续传**，已授权且数字有变（sig 不一致）时自动补传最新脱敏快照。resyncShare 自带 sig 比对 + 60 秒节流，反复加载/刷新不会刷事件表；学生从此不需要「再问一个问题」才能同步数字。
+  ② **教师端 `static/app-auth.js`**：`qcEvents` 为每行加 `empty` 标志（detail 缺失 = 空快照），姓名旁渲染「空快照·待续传」琥珀色角标（`.qc-na`，app.css）——**真 0 与没传上来从此区分开**，教师不再误判「学生没有学习行为」。双语文案 `emptySnap` 进 QC_TXT。
+  ③ **缓存**：qa-chain.js / app-auth.js / app.css 三文件均在 `NETWORK_FIRST_ASSET` 名单内，无需升 SW 版本。
+  ④ **验证**：`node --check` 全过；新增 `_private/accept_v170_qc_resync.mjs` **24/24 全过**——静态接线 8 项；无头 Edge 实测：授权+sig 过期时页面加载自动续传恰好 1 次、续传数字七项全对（n=3/follow/revise/regen/challenge/fix/sessions/avgq）、本机 sig 更新、60 秒节流拦截重复续传、未授权时 0 续传；教师端 inject 后空快照行带角标且只标 1 处、带 detail 行数字正确渲染；双页面零异常。回归 `accept_v169_report.mjs` 27/27 全过；`accept_v157.mjs` 29/31、`accept_v156.mjs` 38/39——失败项均为旧脚本写死版本号的过期断言（SW v42+ / ?v=156+，现站已远超），git status 确认本轮仅动 qa-chain.js / app-auth.js / app.css 三文件，非本次回归。
+  ⑤ 本地 commit，未 push（push 由用户自己做）。
+
 ## 专家四条建议进度（截至 v156）
 
 | # | 建议 | 状态 |
