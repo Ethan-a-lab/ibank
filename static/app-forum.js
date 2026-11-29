@@ -343,9 +343,15 @@
     if (who) {
       if (state.uid) {
         var cls = myClass();
-        who.innerHTML = '以 <b>' + esc(myName()) + '</b>'
-          + (cls ? ' · <span class="forum-cls">' + esc(cls) + '</span>' : ' · <span class="forum-cls is-none">未选班级</span>')
-          + ' 的身份发言';
+        var en = document.documentElement.lang === 'en';
+        var clsHtml = cls
+          ? ' · <span class="forum-cls">' + esc(en ? cls.replace(/金融\s*(\d{4})/g, 'Finance $1') : cls) + '</span>'
+          : ' · <span class="forum-cls is-none">' + (en ? 'no class selected' : '未选班级') + '</span>';
+        /* 整句按语言输出，不依赖 i18n 碎片匹配（<b>/<span> 会把句子切碎，
+           「以」「的身份发言」曾被切成独立节点导致英文态残留中文）。 */
+        who.innerHTML = en
+          ? 'Posting as <b>' + esc(myName()) + '</b>' + clsHtml
+          : '以 <b>' + esc(myName()) + '</b>' + clsHtml + ' 的身份发言';
       } else {
         who.innerHTML = '';
       }
@@ -448,6 +454,9 @@
 
     // 首次若已在当前页（深链）
     if (page.classList.contains('active')) refresh();
+
+    // 切语言时重绘门禁（身份发言栏按语言输出，不依赖 i18n 碎片匹配）
+    try { window.addEventListener('ibk:lang', function () { renderLoginGate(); }); } catch (e) {}
   }
 
   if (document.readyState === 'loading') {

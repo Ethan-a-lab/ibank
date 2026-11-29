@@ -194,6 +194,7 @@
   }
 
   function calc() {
+    var en = L() === 'en';
     cmpAll();
     var S = settle(bids.map(function (b, i) {
       return { i: i, n: b.n, r: b.r, a: b.a };
@@ -259,14 +260,18 @@
     var failed = total < SIZE - 1e-9;
 
     if (failed) {
-      elRate.innerHTML = '流标';
-      elDesc.textContent = '有效申购仅 ' + total.toFixed(1) + ' 亿元，不足 ' + SIZE
-        + ' 亿元。本期发行失败——按余额包销约定，承销商要么自掏腰包吃下缺口，要么解散承销团重来。';
+      elRate.innerHTML = en ? 'Failed' : '流标';
+      elDesc.textContent = en
+        ? 'Valid subscriptions of only RMB ' + total.toFixed(1) + 'bn fall short of the RMB ' + SIZE + 'bn issue. The offering fails — under balance underwriting, the underwriter either foots the shortfall itself or disbands the syndicate and starts over.'
+        : '有效申购仅 ' + total.toFixed(1) + ' 亿元，不足 ' + SIZE
+          + ' 亿元。本期发行失败——按余额包销约定，承销商要么自掏腰包吃下缺口，要么解散承销团重来。';
       elRatio.textContent = '—';
     } else {
       elRate.innerHTML = marginal.toFixed(2) + '<small>%</small>';
-      elDesc.textContent = '从最低报价往上累加，加到 ' + SIZE + ' 亿元时落在 '
-        + marginal.toFixed(2) + '% 这一档，全场统一按此利率计息。';
+      elDesc.textContent = en
+        ? 'Adding bids from the lowest upward, the RMB ' + SIZE + 'bn mark lands in the ' + marginal.toFixed(2) + '% tranche; the whole issue pays this rate.'
+        : '从最低报价往上累加，加到 ' + SIZE + ' 亿元时落在 '
+          + marginal.toFixed(2) + '% 这一档，全场统一按此利率计息。';
       elRatio.textContent = (ratio * 100).toFixed(0) + '%';
     }
 
@@ -303,22 +308,35 @@
     /* ---------- 判定条 ---------- */
     var vEl = document.getElementById('bdVerdict');
     var cover = valid / SIZE;
+    var en = L() === 'en';
     if (failed) {
       vEl.className = 'bd-verdict bad';
-      vEl.innerHTML = '<b>发行失败。</b>申购不足是承销商最不愿看到的结果——余额包销意味着它要用自有资金买下卖不掉的债，占资本金、占额度。所以定价不是越低越好。';
+      vEl.innerHTML = en
+        ? '<b>Offering failed.</b>Under-subscription is the underwriter\'s worst outcome — balance underwriting means buying the unsellable bonds with its own capital, eating into capital and quotas. So pricing lower is not always better.'
+        : '<b>发行失败。</b>申购不足是承销商最不愿看到的结果——余额包销意味着它要用自有资金买下卖不掉的债，占资本金、占额度。所以定价不是越低越好。';
     } else if (cover < 1.2) {
       vEl.className = 'bd-verdict warn';
-      vEl.innerHTML = '<b>紧平衡发行。</b>有效申购倍数只有 ' + cover.toFixed(2)
-        + ' 倍，边际档配售比例却高达 ' + (ratio * 100).toFixed(0)
-        + '%——报价落在这一档的机构大多只是试试看。真实发行也正好在这个区间（1.14 倍）。上市后一旦有风吹草动，这批人最先抛。';
+      vEl.innerHTML = en
+        ? '<b>Tight balance.</b>Valid subscription is only ' + cover.toFixed(2)
+          + 'x, yet the marginal tranche\'s allocation ratio is as high as ' + (ratio * 100).toFixed(0)
+          + '% — institutions in this tranche were mostly trying their luck. The real deal landed in this range too (1.14x). At the first hint of trouble after listing, they sell first.'
+        : '<b>紧平衡发行。</b>有效申购倍数只有 ' + cover.toFixed(2)
+          + ' 倍，边际档配售比例却高达 ' + (ratio * 100).toFixed(0)
+          + '%——报价落在这一档的机构大多只是试试看。真实发行也正好在这个区间（1.14 倍）。上市后一旦有风吹草动，这批人最先抛。';
     } else if (cover < 2.0) {
       vEl.className = 'bd-verdict ok';
-      vEl.innerHTML = '<b>发行顺畅。</b>有效申购 ' + cover.toFixed(2)
-        + ' 倍认购、边际档配售 ' + (ratio * 100).toFixed(0)
-        + '%，投资者认可这个价，二级市场也有承接基础。';
+      vEl.innerHTML = en
+        ? '<b>Smooth offering.</b>Valid subscription of ' + cover.toFixed(2)
+          + 'x and a marginal allocation of ' + (ratio * 100).toFixed(0)
+          + '% — investors accept the price and the secondary market has a base to absorb it.'
+        : '<b>发行顺畅。</b>有效申购 ' + cover.toFixed(2)
+          + ' 倍认购、边际档配售 ' + (ratio * 100).toFixed(0)
+          + '%，投资者认可这个价，二级市场也有承接基础。';
     } else {
       vEl.className = 'bd-verdict warn';
-      vEl.innerHTML = '<b>超募 ' + cover.toFixed(2) + ' 倍。</b>钱抢着进来，说明定价偏保守——发行人本可以把利率再压低一些，少付利息。但压过头会让老投资者吃亏，下次不来了。';
+      vEl.innerHTML = en
+        ? '<b>Oversubscribed ' + cover.toFixed(2) + 'x.</b>Money is rushing in — pricing was conservative; the issuer could have cut the rate further and paid less interest. But pushing too hard burns existing investors, who won\'t come back.'
+        : '<b>超募 ' + cover.toFixed(2) + ' 倍。</b>钱抢着进来，说明定价偏保守——发行人本可以把利率再压低一些，少付利息。但压过头会让老投资者吃亏，下次不来了。';
     }
 
     /* ---------- 省息换算 ---------- */
@@ -599,9 +617,13 @@
     var total = S.total, failed = total < SIZE - 1e-9;
 
     if (failed) {
-      cRead.innerHTML = '<b>还没排满。</b>全场累计只有 <span class="hot">' + total.toFixed(1)
-        + ' 亿</span>，离 50 亿元发行线还差 <b>' + (SIZE - total).toFixed(1)
-        + ' 亿</b>——曲线根本没走到那条线。这时候不存在「边际利率」，只有发行失败与余额包销。';
+      cRead.innerHTML = L() === 'en'
+        ? '<b>Not fully subscribed.</b>Total bids reach only RMB <span class="hot">' + total.toFixed(1)
+          + 'bn</span>, still <b>RMB ' + (SIZE - total).toFixed(1)
+          + 'bn</b> short of the RMB ' + SIZE + 'bn line — the curve never reaches it. There is no marginal rate here, only failure and balance underwriting.'
+        : '<b>还没排满。</b>全场累计只有 <span class="hot">' + total.toFixed(1)
+          + ' 亿</span>，离 50 亿元发行线还差 <b>' + (SIZE - total).toFixed(1)
+          + ' 亿</b>——曲线根本没走到那条线。这时候不存在「边际利率」，只有发行失败与余额包销。';
       return;
     }
 
@@ -864,12 +886,16 @@
           if (Math.abs(bids[di].r - SEED[di].r) > 1e-9 || Math.abs(bids[di].a - SEED[di].a) > 1e-9) { dirty = true; break; }
         }
       }
-      if (dirty && b.textContent.indexOf('确认') !== 0) {
-        b.textContent = '确认覆盖？再点一次';
-        setTimeout(function () { if (b.textContent.indexOf('确认') === 0) b.textContent = '还原真实簿记'; }, 4000);
+      var enBtn = L() === 'en';
+      var resetLabel = enBtn ? 'Restore real book' : '还原真实簿记';
+      if (dirty && b.dataset.confirm !== '1') {
+        b.dataset.confirm = '1';
+        b.textContent = enBtn ? 'Confirm overwrite? Click again' : '确认覆盖？再点一次';
+        setTimeout(function () { if (b.dataset.confirm === '1') { b.dataset.confirm = ''; b.textContent = L() === 'en' ? 'Restore real book' : '还原真实簿记'; } }, 4000);
         return;
       }
-      b.textContent = '还原真实簿记';
+      b.dataset.confirm = '';
+      b.textContent = resetLabel;
       bids = SEED.map(function (x) { return { n: x.n, c: x.c, r: x.r, a: x.a }; });
       renderTable(); calc();
     } else if (act === 'fail') {
@@ -884,7 +910,9 @@
       // 排队演示：扫描线按报价由低到高把台阶垒起来，正好落在 50 亿那一档
       if (!cSvg) return;
       cPlayT = 0; cPlayFrom = cNow(); cPlayReveal = true; cStart();
-      if (cRead) cRead.innerHTML = '<b>正在排队……</b>报价从低到高一家一家垒上去，撞到 50 亿元那条线的那一级，就是本场的票面利率。';
+      if (cRead) cRead.innerHTML = L() === 'en'
+        ? '<b>Queuing…</b>Bids stack up from lowest to highest; the tranche that hits the RMB 5bn line sets the coupon for the whole issue.'
+        : '<b>正在排队……</b>报价从低到高一家一家垒上去，撞到 50 亿元那条线的那一级，就是本场的票面利率。';
     } else if (act === 'lock') {
       // 记下本轮：把这一轮的簿记留成虚线，进入下一轮
       var Sl = settle(bids.map(function (x, ix) { return { i: ix, n: x.n, r: x.r, a: x.a }; }));

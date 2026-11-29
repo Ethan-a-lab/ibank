@@ -181,6 +181,8 @@
       '① Process log <span class="qc-tag">Automatic · numbers only</span>');
     if (h4[1]) h4[1].innerHTML = L('② 我的成果链 <span class="qc-tag">主动保存 · 可删</span>',
       '② My chain <span class="qc-tag">Saved by you · deletable</span>');
+    if (h4[2]) h4[2].innerHTML = L('④ 教师可见摘要 <span class="qc-tag">主动授权 · 可撤销</span>',
+      '④ Teacher-visible summary <span class="qc-tag">user-consented · revocable</span>');
     var h3 = q('qc-rv-h');
     if (h3) h3.innerHTML = L('③ 质疑与修正 <span class="qc-tag">显式留痕 · 本机</span>',
       '③ Challenges & fixes <span class="qc-tag">Explicit · on this device</span>');

@@ -2009,7 +2009,7 @@ document.addEventListener('keydown', function (e) {
         var w = addRow('b');
         w.bub.innerHTML = '<div class="qa-welcome">'
           + '<div class="wt">你好，我是 iBank AI 学伴 👋</div>'
-          + '<div class="ws">可以问我投资银行、IPO、并购、承销、估值，以及美元、黄金、股票、美债。<br>回答支持复制、重新生成与语音朗读，还可以一键跳到相关章节和真实案例。</div>'
+          + '<div class="ws">可以问我金融学专业问题。<br>回答支持复制、重新生成与语音朗读，还可以一键跳到相关章节和真实案例。</div>'
           + '<div class="wq">' + QUICK.map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>'
           + '</div>';
       }

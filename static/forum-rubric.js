@@ -103,7 +103,11 @@
     var posts = st.posts || [];
     var rc = st.replyCount || {};
     if (!posts.length) {
-      box.innerHTML = '<div class="frb-empty">登录并发帖后，这里会显示系统给的参考分；教师只复核异常帖。</div>';
+      /* v172：补回 <summary> 并写成可翻译文案「详情」。此前 innerHTML 整体替换
+         把源码里的 summary 冲掉，Chrome 会造出不受本站语言切换控制的默认折叠头。
+         现在「详情」进 i18n 词典（详情 → Details），中英切换均可生效。 */
+      box.innerHTML = '<summary>详情</summary>'
+        + '<div class="frb-empty">登录并发帖后，这里会显示系统给的参考分；教师只复核异常帖。</div>';
       return;
     }
     var mine = uid(), t = isTeacher();
@@ -124,7 +128,8 @@
         + (isMine ? '<div class="frb-part">篇幅 ' + sys.parts.len + ' · 结构 ' + sys.parts.struct + ' · 概念 ' + sys.parts.conc + ' · 案例 ' + sys.parts.case + ' · 互动 ' + sys.parts.inter + '（满分 30/25/20/15/10）</div>' : '')
         + '</div>';
     }).join('');
-    box.innerHTML = '<div class="frb-h">主题讨论 · 伦理量规 <span class="frb-tag">系统参考分 ＋ 教师复核</span></div>'
+    box.innerHTML = '<summary>详情</summary>'
+      + '<div class="frb-h">主题讨论 · 伦理量规 <span class="frb-tag">系统参考分 ＋ 教师复核</span></div>'
       + '<div class="frb-lead">系统按篇幅、论证结构、课程概念、案例数据、互动五项给参考分（A≥80 / B≥60 / C&lt;60）。教师只复核异常帖，复核分优先计入 E 维。</div>'
       + rows;
     publishMine(posts, rc);

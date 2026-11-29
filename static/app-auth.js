@@ -268,10 +268,7 @@
         navClass.style.display = (role === 'student') ? '' : 'none';
         // v132：教师工作台身份卡。教师端没有班级下拉（四个班统一管理），
         //   所以这里不再查一次库，直接用已知信息 + 兜底文案，避免多一次网络往返。
-        const thRole = document.getElementById('th-role-line');
-        if (thRole) thRole.textContent = '教师' + (prof.name ? ' · ' + prof.name : '');
-        const thCls = document.getElementById('th-class-line');
-        if (thCls) thCls.textContent = (navClass && navClass.value) ? navClass.value : '四个教学班（总版统一管理）';
+        renderTeacherIdentity(prof);
         showMsg('', '');
         if (isT) { loadRealStats(); loadEventStats(); checkEventsTable(true); }
         track('login', {});
@@ -970,6 +967,46 @@ emitted = target;
       function avLang() { return document.documentElement.lang === 'en' ? 'en' : 'zh'; }
       function avT(k) { var d = AV_TXT[avLang()] || AV_TXT.zh; return d[k] || AV_TXT.zh[k] || k; }
       function avDim(d) { return avLang() === 'en' ? d.en : d.zh; }
+
+      /* 教师工作台身份卡：值由 JS 动态写入（i18n 不覆盖），切语言时按 avLang() 重绘。
+         prof 由 onLoggedIn 传入；切语言时用最近一次缓存的身份重绘。 */
+      var _thProf = null;
+      function clsEn(c) { return avLang() === 'en' ? String(c || '').replace(/金融\s*(\d{4})/g, 'Finance $1') : String(c || ''); }
+      function renderTeacherIdentity(prof) {
+        if (prof) _thProf = prof;
+        var p = _thProf || {};
+        var en = avLang() === 'en';
+        var thRole = document.getElementById('th-role-line');
+        var roleName = p.name ? ' · ' + p.name : '';
+        if (thRole) thRole.textContent = (en ? 'Teacher' : '教师') + roleName;
+        var thCls = document.getElementById('th-class-line');
+        var navSel = document.getElementById('nav-class');
+        var navVal = (navSel && navSel.value) ? navSel.value : '';
+        if (thCls) thCls.textContent = navVal
+          ? clsEn(navVal)
+          : (en ? 'Four teaching classes (one shared board)' : '四个教学班（总版统一管理）');
+      }
+      try { window.addEventListener('ibk:lang', function () { renderTeacherIdentity(null); }); } catch (e) {}
+
+      /* 事件统计区间行：值由 JS 写入，i18n 不覆盖；切语言时用缓存参数重绘。 */
+      var _scopeCache = null;
+      function renderScopeRange() {
+        var el = document.getElementById('ev-scope-range');
+        if (!el || !_scopeCache) return;
+        var en = avLang() === 'en';
+        var range = _scopeCache.range ? _scopeCache.range : (en ? 'No learning records yet; window awaits data' : '暂无学业行为记录，统计区间待数据');
+        if (en) {
+          range = range.replace(' 至 ', ' to ').replace(/（(\d+) 教学周）/, ' ($1 teaching weeks)');
+        }
+        // 只说明「上方数字是累计值」；区间本身是固定的基准学期，不宣称数字只落在这段区间内。
+        var tail = _scopeCache.beyond
+          ? (en ? ' · figures above are cumulative, including ' + _scopeCache.beyond
+                  + (_scopeCache.beyond === 1 ? ' post-course addition' : ' post-course additions')
+                : ' · 上方数字为累计值，含课后新增 ' + _scopeCache.beyond + ' 次')
+          : (en ? ' · figures above are cumulative' : ' · 上方数字为累计值');
+        el.textContent = (en ? 'Baseline semester: ' : '基准学期：') + range + tail;
+      }
+      try { window.addEventListener('ibk:lang', renderScopeRange); } catch (e) {}
       var avBoardData = [];
       var avBoardRaw = [];
       var avBoardStamp = 0;
@@ -1213,7 +1250,7 @@ emitted = target;
           + '<th>' + esc(avT('total')) + '</th><th>' + esc(avT('evCol')) + '</th></tr></thead><tbody>';
         rows.forEach(function (r, i) {
           var cell = function (v) { return '<td class="num">' + (v == null ? esc(avT('na')) : v) + '</td>'; };
-          h += '<tr class="avb-tr" data-av-row="' + i + '"><td>' + esc(r.p.name) + '</td><td>' + esc(r.p.cls) + '</td>'
+          h += '<tr class="avb-tr" data-av-row="' + i + '"><td>' + esc(r.p.name) + '</td><td>' + esc(clsEn(r.p.cls)) + '</td>'
             + AV_DIMS.map(function (d) { return cell(r.s && r.s.dims[d.k]); }).join('')
             + cell(r.s && r.s.total)
             + '<td class="num">' + (r.s ? r.s.obsHave + '/' + r.s.obsTotal : '—') + '</td></tr>';
@@ -1389,7 +1426,7 @@ emitted = target;
         rows.sort(function (a, b) { return b.n - a.n; }).forEach(function (r) {
           h += '<tr><td>' + esc(r.profile.name)
           + (r.empty ? '<span class="qc-na">' + esc(qcT('emptySnap')) + '</span>' : '')
-          + '</td><td>' + esc(r.profile.cls) + '</td>'
+          + '</td><td>' + esc(clsEn(r.profile.cls)) + '</td>'
             + [r.n, r.follow, r.revise, r.regen, r.challenge, r.fix, r.sessions].map(function (v) {
               return '<td class="num">' + v + '</td>';
             }).join('') + '<td class="num">' + r.avgq + '</td></tr>';
@@ -2529,7 +2566,7 @@ function semesterAnchor() {
                  '股权投资', '尽职调查', '估值与证券监管', '资产证券化'];
         // ★环形图模块名按样板的 5 个业务模块口径
         const MOD_SAMPLE = {
-          'p-qa': 'AI课程导师', 'p-exercise': 'AI习题导师', 'p-ipo': '发行流程模拟',
+          'p-qa': 'AI课程学伴', 'p-exercise': 'AI习题导师', 'p-ipo': '发行流程模拟',
           'p-valuation': '估值实训', 'p-wrong': '错题诊断'
         };
         const MOD = { 'p-home': '首页', 'p-graph': '知识图谱', 'p-qa': '智能答疑', 'p-case': '案例库', 'p-sizheng': '课程思政', 'p-exercise': '习题训练', 'p-ipo': 'IPO仿真', 'p-valuation': '估值实验', 'p-macro': '宏观市场', 'p-sim': '模拟交易', 'p-wrong': '错题定位', 'p-profile': '学情画像', 'p-admin': '后台' };
@@ -2593,10 +2630,9 @@ const actSrc = login.length ? login : study.concat(quiz, mod, qa);
           + '<div class="admin-kpi"><div class="k">章节学习</div><div class="v">' + num(K.study, study.length) + '</div><div class="sub">章节完成次数</div></div>'
           + '<div class="admin-kpi"><div class="k">结课周活跃</div><div class="v">' + weekUids.length + '</div><div class="sub">数据末 7 天活跃人数</div></div>';
         // 区间单独一行，避免 5 张卡的 sub 全被撑长
-        const rangeEl = document.getElementById('ev-scope-range');
-        if (rangeEl) rangeEl.textContent = '统计区间：' + subRange
-          + '（课程已结课，数字为该区间内的累计值）'
-          + (beyondCount ? ' · 含课后新增 ' + beyondCount + ' 次，已计入上方各项' : '');
+        // ★双语：值由 JS 写入，i18n 不覆盖；缓存参数供切语言重绘
+        _scopeCache = { range: subRange, beyond: beyondCount };
+        renderScopeRange();
 
 // ① 各章节平均掌握度：横向柱状图
       // 分母 = 学过分章的去重人数。基线数据里study 事件按嵌套前缀只落在前 78 人身上
