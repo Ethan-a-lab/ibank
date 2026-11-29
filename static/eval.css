@@ -60,15 +60,10 @@ body.dark:not(.light) #p-eval {
 }
 #p-eval .av-tabs button:hover { color: var(--text); border-color: var(--accent); }
 #p-eval .av-tabs button.on { background: var(--accent-solid); border-color: transparent; color: #fff; }
-/* 页签分两组：左边是学生自己要看的两页，右边是给教师/评审看的推导与校验。
-   分隔线 + 一行小字标签，让学生一眼知道"哪些不用点"。 */
+/* 页签分两组：左边是学生自己要看的两页，右边是给教师/评审看的推导与校验。 */
 #p-eval .av-tabs-sep {
   width: 1px; height: 20px; align-self: center;
   background: var(--panel-border); margin: 0 4px;
-}
-#p-eval .av-tabs-lb {
-  align-self: center; font-size: 11.5px; color: var(--dim);
-  margin-right: 2px; white-space: nowrap;
 }
 #p-eval .av-tabs button[data-t="w"],
 #p-eval .av-tabs button[data-t="s"],
@@ -81,7 +76,6 @@ body.dark:not(.light) #p-eval {
 #p-eval .av-tabs button[data-t="all"] { margin-left: auto; border-style: dashed; }
 @media (max-width: 720px) {
   #p-eval .av-tabs-sep { display: none; }
-  #p-eval .av-tabs-lb { width: 100%; margin: 4px 0 0; }
   #p-eval .av-tabs button[data-t="all"] { margin-left: 0; }
 }
 #p-eval .av-blk[hidden] { display: none !important; }

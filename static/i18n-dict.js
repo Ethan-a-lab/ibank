@@ -173,7 +173,6 @@ window.IBK_I18N={
     "五维能力达成评价": "Five-Dimension Competency Assessment",
     "① 我的五维": "① My Five Dimensions",
     "② 达成度": "② Attainment",
-    "设计与校验 · 给教师和评审看": "Design & Validation · for teachers and reviewers",
     "权重依据": "Weight Rationale",
     "权重不是拍的，是从大纲里算出来的": "Weights are derived from the syllabus, not guessed",
     "表1 指标点 ＋ 表3 考核环节": "Table 1 indicators + Table 3 assessments",
