@@ -872,10 +872,13 @@
           ? '本机真实行为：<b>' + M.n + '</b> 条事件，分数实时现算'
           : '<b>本机暂无学习记录</b>：做几道题即可看到真实分数')
         + '</span>'
-        + '<button type="button" class="sim-btn ghost" id="av-mode">载入示例数据</button>';
+        + '<button type="button" class="sim-btn ghost" id="av-mode">载入示例数据</button>'
+        + (real ? '<button type="button" class="sim-btn ghost" id="av-report">生成我的学情报告</button>' : '');
     }
     var btn = q('av-mode');
     if (btn) btn.onclick = function () { MODE = (MODE === 'demo' ? 'live' : 'demo'); renderAll(); };
+    var rbtn = q('av-report');
+    if (rbtn) rbtn.onclick = downloadReport;
   }
 
   /* ---------------- 16. 初始化 ---------------- */
@@ -933,4 +936,246 @@
 
   var mo = new MutationObserver(function () { renderProfile(); });
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------------- 17. 学情报告（规则版 · 本机生成不上云） ----------------
+     学生在「能力画像」页一键生成自包含 HTML 学情报告：五维 + 六模块 + 错题本 +
+     学习行为 → 全部读本机数据现算；「不足与建议」由规则引擎生成（哪维低于达标线、
+     哪个模块/章节薄弱 → 对应的站内补救路径），不调用大模型，保证口径与
+     「待采集不算 0 分」「证据少往 50 拉」等既有规则一字不差。
+     隐私口径：本机拼 HTML、本机下载，不经云端、不上传任何数据。 */
+  function reportData() {
+    var dw = dimWeights();
+    var dims = DIMS.map(function (d) {
+      return { k: d.k, short: d.short, name: d.name, score: dimScore(d), line: d.line,
+        w: dw[d.k] || 0, metric: d.metric, src: d.src };
+    });
+    var comp = null, cw = 0, cs = 0;
+    SCORED.forEach(function (d) {
+      var v = dimScore(d);
+      if (v == null) return;
+      cs += v * (dw[d.k] || 0) / 100; cw += dw[d.k] || 0;
+    });
+    if (cw > 0) comp = cs / cw * 100;
+
+    /* qa 行为：与 qa-chain.js 同一取数口径——只读 detail 里的结构化数字，不读原文 */
+    var evs = ls('ibank_events_local', []);
+    var qa = { n: 0, follow: 0, revise: 0, regen: 0 };
+    (Array.isArray(evs) ? evs : []).forEach(function (e) {
+      if (!e || e.type !== 'qa') return;
+      var d2 = detOf(e);
+      qa.n++;
+      qa.follow += Number(d2.follow) || 0;
+      qa.revise += Number(d2.revise) || 0;
+      qa.regen += Number(d2.regen) || 0;
+    });
+
+    /* 错题本（排除示例错题，与 computeFrom 同口径） */
+    var wb = ls('ibank_wrongbook', null);
+    var items = (wb && wb.items && typeof wb.items === 'object')
+      ? Object.keys(wb.items).map(function (k) { return wb.items[k]; }) : [];
+    items = items.filter(function (w) { return w && !w.isSeed; });
+    var byCh = {}, byCause = {};
+    items.forEach(function (w) {
+      var c = w.chapter || '未知章节';
+      byCh[c] = byCh[c] || { total: 0, mastered: 0 };
+      byCh[c].total++;
+      if (w.status === 'mastered') byCh[c].mastered++;
+      if (w.cause) byCause[w.cause] = (byCause[w.cause] || 0) + 1;
+    });
+
+    var chain = ls('ibank_qa_chain', []);
+    var done = ls('ibank_chapter_done', {});
+    var doneN = Object.keys(done).filter(function (k) { return done[k]; }).length;
+    var secAll = 0;
+    CHS.forEach(function (c) { secAll += num('ibank_time_' + c); });
+
+    var mods = MODS.map(function (m) {
+      return { n: m.n, v: M.val['m.' + m.n], ev: M.ev['m.' + m.n] || '', chs: m.chs };
+    });
+    return { dims: dims, comp: comp, quiz: { n: M.quiz, ok: M.qok },
+      wb: { total: items.length, items: items, byCh: byCh, byCause: byCause },
+      qa: qa, chain: Array.isArray(chain) ? chain.length : 0,
+      doneN: doneN, secAll: secAll, mods: mods, events: M.n };
+  }
+
+  function reportAdvice(d) {
+    var out = [];
+    function push(title, body) { out.push({ t: title, b: body }); }
+
+    /* ① 低于达标线的维度（按分数从低到高排） */
+    var weak = d.dims.filter(function (x) { return x.score != null && x.line > 0 && x.score < x.line; })
+      .sort(function (a, b) { return a.score - b.score; });
+    weak.forEach(function (x) {
+      var head = x.short + '（' + f1(x.score) + ' 分，达标线 ' + x.line + '）';
+      if (x.k === 'K') {
+        var wm = d.mods.filter(function (m) { return m.v != null && m.v < 60; })
+          .sort(function (a, b) { return a.v - b.v; });
+        var todo = d.wb.items.filter(function (w) { return w.status !== 'mastered'; }).length;
+        push('补「' + head + '」',
+          (wm.length
+            ? '薄弱模块：' + wm.map(function (m) { return m.n + '（' + m.v + ' 分，覆盖 ' + m.chs.join('/') + '）'; }).join('、')
+              + '。建议进「实务习题训练」优先重练对应章节；'
+            : '各模块暂无低于 60 分的模块，但整体未过达标线。建议均衡作答各章题目；')
+          + '打开「错题定位」消化在册错题' + (todo ? '（当前 ' + todo + ' 条未掌握）' : '')
+          + '，错题掌握后会计入错题消化率。');
+      } else if (x.k === 'D') {
+        push('补「' + head + '」',
+          '三条采数路径按短板补：① IPO 仿真里有低分步骤的，重走一遍「IPO 定价配售仿真」，对照每步得分复盘定价假设；'
+          + '② 簿记定价偏离 1.72% 每 1bp 扣 4 分，用「债券簿记仿真」先算后改价；'
+          + '③ 把 20 道比亚迪项目任务题做满并推进项目状态，一次只改一个变量体会决策含义。');
+      } else if (x.k === 'E') {
+        push('补「' + head + '」',
+          '① 到案例库完成 1–2 张决策记录卡：书面理由写满 20 字可得满分档（不足 20 字只有 80 分档），理由要落到合规与职业伦理判断；'
+          + '② 在主题讨论发 1 篇带伦理判断的帖子，系统量规会给出参考分。');
+      } else if (x.k === 'S') {
+        var todo2 = d.wb.items.filter(function (w) { return w.status !== 'mastered'; }).length;
+        push('补「' + head + '」',
+          '三条观测点按短板补：① 模块使用广度——本学期试未覆盖的模块（如宏观市场、估值实验、案例库）；'
+          + '② 章节完成度——在课程学习里积累章节时长并勾选完成标记（当前 ' + d.doneN + '/8 章）；'
+          + '③ 错题消化率——在「错题定位」按错因筛出高频错题重练' + (todo2 ? '（' + todo2 + ' 条待消化）' : '') + '。');
+      } else if (x.k === 'R') {
+        push('补「' + head + '」',
+          '韧性采自行为记录：① IPO 仿真先列计算过程再提交，减少盲试（重试越多本项越低）；'
+          + '② 参与「模拟交易」，在回撤 ≥3% 的交易日做出调仓决策——回撤期敢于按纪律减仓/止损会计入韧性分。');
+      }
+    });
+
+    /* ② 待采集的维度：告诉学生去哪里采数，不用 0 分冒充 */
+    d.dims.filter(function (x) { return x.score == null; }).forEach(function (x) {
+      push('「' + x.short + '」待采集', '本维还没有可采证据，暂时不计分（不用 0 分冒充）。数据来源：' + x.src
+        + '。完成对应模块的一次真实作答/仿真后，这里就会出分。');
+    });
+
+    /* ③ 错题消化（独立提醒：即使 S 维达标也值得看） */
+    var digest = d.wb.total ? Math.round(d.wb.items.filter(function (w) { return w.status === 'mastered'; }).length / d.wb.total * 100) : null;
+    if (digest != null && digest < 60) {
+      var topCause = Object.keys(d.wb.byCause).sort(function (a, b) { return d.wb.byCause[b] - d.wb.byCause[a]; })[0];
+      push('错题消化率偏低（' + digest + '%）',
+        '在册错题 ' + d.wb.total + ' 条仅掌握 ' + d.wb.items.filter(function (w) { return w.status === 'mastered'; }).length
+        + ' 条' + (topCause ? '，最高频错因是「' + topCause + '」' : '')
+        + '。建议每周固定一次「错题定位」重练，同知识点变式题做对才算真正消化。');
+    }
+
+    /* ④ 答疑探究行为（成果链：提问 → 改问 → 迭代 → 质疑修正） */
+    if (d.qa.n === 0) {
+      push('还没有用过 AI 答疑', '向学伴提一个本章问题试试：追问、修改问法、质疑答案的过程都会自动留痕，进「探究成果链」，计入自主学习证据。');
+    } else if (d.qa.revise === 0 && d.qa.regen === 0) {
+      push('答疑中还没有迭代与质疑', '你已提问 ' + d.qa.n + ' 次但从未修改问法或重新生成。试着换一种更具体的问法、或对 AI 答案提出质疑并要求修正——这正是成果链要记录的高阶思维行为。');
+    }
+
+    /* ⑤ 做得好的给一句肯定（最多 2 条，避免报告变成表扬稿） */
+    var good = d.dims.filter(function (x) { return x.score != null && x.line > 0 && x.score >= x.line; })
+      .sort(function (a, b) { return b.score - a.score; }).slice(0, 2);
+    good.forEach(function (x) {
+      push('保持：' + x.short, f1(x.score) + ' 分，已过达标线 ' + x.line + '。' + x.metric + '。');
+    });
+
+    if (!out.length) push('数据太少，先去学习', '完成几道章节习题、走一遍 IPO 仿真后再来生成报告，建议会更有针对性。');
+    return out.slice(0, 10);
+  }
+
+  function buildReportHtml(d) {
+    var now = new Date();
+    var stamp = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2)
+      + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+    var digest = d.wb.total
+      ? Math.round(d.wb.items.filter(function (w) { return w.status === 'mastered'; }).length / d.wb.total * 100) : null;
+
+    var dimRows = d.dims.map(function (x) {
+      var st = x.score == null ? '待采集'
+        : (x.line <= 0 ? '不计分' : (x.score >= x.line ? '达标' : '未达标'));
+      var color = x.score == null ? '#64748b' : (x.line > 0 && x.score < x.line ? '#b91c1c' : '#0f766e');
+      return '<tr><td><b>' + esc(x.name) + '</b><div class="sub">' + esc(x.metric) + '</div></td>'
+        + '<td class="n" style="color:' + color + '">' + (x.score == null ? '待采集' : f1(x.score)) + '</td>'
+        + '<td class="n">' + (x.line > 0 ? x.line : '—') + '</td>'
+        + '<td class="n">' + (x.w ? f1(x.w) + '%' : '—') + '</td>'
+        + '<td class="n">' + st + '</td></tr>';
+    }).join('');
+
+    var modRows = d.mods.map(function (m) {
+      return '<tr><td>' + esc(m.n) + '<div class="sub">' + esc(m.chs.join(' / ')) + '</div></td>'
+        + '<td class="n">' + (m.v == null ? '待采集' : m.v) + '</td>'
+        + '<td>' + esc(m.ev) + '</td></tr>';
+    }).join('');
+
+    var chRows = Object.keys(d.wb.byCh).map(function (c) {
+      var o = d.wb.byCh[c];
+      return '<tr><td>' + esc(c) + '</td><td class="n">' + o.total + '</td><td class="n">' + o.mastered + '</td></tr>';
+    }).join('') || '<tr><td colspan="3">错题本为空（答错题目后自动入本）</td></tr>';
+
+    var advice = reportAdvice(d).map(function (a, i) {
+      return '<li><b>' + esc(a.t) + '</b><br>' + esc(a.b) + '</li>';
+    }).join('');
+
+    var qaLine = d.qa.n === 0 ? '未使用'
+      : d.qa.n + ' 次提问 · 追问 ' + d.qa.follow + ' · 改问 ' + d.qa.revise + ' · 重生成 ' + d.qa.regen;
+
+    return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
+      + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+      + '<title>iBank 学情报告 ' + stamp + '</title><style>'
+      + 'body{font-family:"Microsoft YaHei",system-ui,sans-serif;color:#1a2233;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.6;font-size:14px}'
+      + 'h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:26px 0 10px;border-left:4px solid #4f46e5;padding-left:10px}'
+      + '.meta{color:#64748b;font-size:12px;margin-bottom:6px}'
+      + '.kpis{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}'
+      + '.kpi{flex:1;min-width:150px;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px}'
+      + '.kpi .v{font-size:22px;font-weight:700}.kpi .k{font-size:12px;color:#64748b}'
+      + 'table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}'
+      + 'th,td{border:1px solid #e2e8f0;padding:6px 9px;text-align:left;vertical-align:top}'
+      + 'th{background:#f1f5f9}.n{text-align:center}.sub{color:#64748b;font-size:11px}'
+      + 'ol{padding-left:20px}ol li{margin:10px 0;padding-left:6px}'
+      + '.foot{margin-top:26px;padding-top:10px;border-top:1px solid #e2e8f0;color:#64748b;font-size:11px}'
+      + '@media print{body{margin:0 auto}}'
+      + '</style></head><body>'
+      + '<h1>iBank 个人学情报告</h1>'
+      + '<div class="meta">生成时间：' + esc(stamp) + ' ｜ 数据口径：本机真实行为事件现算，与「能力画像」页同源同口径</div>'
+      + '<div class="kpis">'
+      + '<div class="kpi"><div class="k">综合达成度</div><div class="v">' + (d.comp == null ? '待采集' : f1(d.comp)) + '</div></div>'
+      + '<div class="kpi"><div class="k">作答</div><div class="v">' + d.quiz.n + '<small style="font-size:12px;color:#64748b"> 题 · 正确率 ' + (d.quiz.n ? Math.round(d.quiz.ok / d.quiz.n * 100) + '%' : '—') + '</small></div></div>'
+      + '<div class="kpi"><div class="k">错题消化率</div><div class="v">' + (digest == null ? '—' : digest + '%') + '<small style="font-size:12px;color:#64748b"> ' + d.wb.total + ' 条在册</small></div></div>'
+      + '<div class="kpi"><div class="k">章节完成</div><div class="v">' + d.doneN + '<small style="font-size:12px;color:#64748b">/8 章 · ' + (d.secAll / 3600).toFixed(1) + ' 小时</small></div></div>'
+      + '</div>'
+      + '<h2>一、五维达成明细</h2>'
+      + '<table><thead><tr><th style="width:34%">维度（达标线按教学大纲）</th><th class="n">得分</th><th class="n">达标线</th><th class="n">权重</th><th class="n">状态</th></tr></thead>'
+      + '<tbody>' + dimRows + '</tbody></table>'
+      + '<h2>二、六个业务模块掌握度</h2>'
+      + '<table><thead><tr><th style="width:30%">模块</th><th class="n">得分</th><th>证据</th></tr></thead>'
+      + '<tbody>' + modRows + '</tbody></table>'
+      + '<h2>三、错题分布</h2>'
+      + '<table><thead><tr><th>章节</th><th class="n">在册</th><th class="n">已消化</th></tr></thead>'
+      + '<tbody>' + chRows + '</tbody></table>'
+      + '<h2>四、不足与建议</h2>'
+      + '<ol>' + advice + '</ol>'
+      + '<h2>五、学习行为留痕</h2>'
+      + '<table><tbody>'
+      + '<tr><td>AI 答疑探究（成果链）</td><td>' + esc(qaLine) + '</td></tr>'
+      + '<tr><td>已保存的成果链</td><td>' + d.chain + ' 条（本机）</td></tr>'
+      + '<tr><td>行为事件总数</td><td>' + d.events + ' 条</td></tr>'
+      + '</tbody></table>'
+      + '<div class="foot">本报告由本机学习行为数据现算生成，全程未经过云端、未上传任何数据；「待采集」表示证据不足暂不计分，不用 0 分冒充。'
+      + '建议部分由规则引擎按「低于达标线 / 薄弱模块 / 错题消化 / 探究行为」四类生成，与教学大纲口径一致。打印本页即可存档（Ctrl+P）。</div>'
+      + '</body></html>';
+  }
+
+  function downloadReport() {
+    if (MODE === 'demo') {
+      try { if (typeof ibankToast === 'function') ibankToast('当前为示例数据，切回真实数据后再生成报告'); } catch (e) {}
+      return;
+    }
+    var data = reportData();
+    var html = buildReportHtml(data);
+    try {
+      var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'iBank学情报告-' + new Date().toISOString().slice(0, 10) + '.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      try { if (typeof ibankToast === 'function') ibankToast('学情报告已生成（仅本机，未上传云端）'); } catch (e) {}
+    } catch (e) { /* 隐私模式 Blob 受限：静默降级，不影响页面 */ }
+  }
+
+  /* 只读测试钩子：供验收核对报告取数，不改任何状态 */
+  window.__ibankReportDump = function () { return reportData(); };
 })();

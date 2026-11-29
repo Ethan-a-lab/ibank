@@ -948,7 +948,8 @@ emitted = target;
           hint: '点任意学生行展开该生的五维雷达图与证据明细；班级/年级筛选同时作用于汇总画像与明细表。'
             + '口径：本视图只统计云端可验证的行为证据（作答、仿真、交易、情境决策、章节完成标记、讨论量规分、错题本状态流转）；'
             + '错题消化率自 v160 起由错题本事件还原，此前入本的旧错题不追溯。',
-          challenge: '全部维度按同一算法现算；缺证据的维度记「待采集」，不用 0 分冒充。'
+          challenge: '全部维度按同一算法现算；缺证据的维度记「待采集」，不用 0 分冒充。',
+          expCsv: '导出当前视图 CSV', expOne: '导出该生明细'
         },
         en: {
           title: 'Five-dimension attainment (class of 2024+)',
@@ -962,7 +963,8 @@ emitted = target;
           hint: 'Tap any student row to expand their radar chart and evidence; grade/class filters apply to both the cohort profile and the table.'
             + ' Scope: only cloud-verifiable behavioural evidence counts (quizzes, simulations, trades, scenario decisions, chapter completion, discussion rubric score, wrong-book state transitions);'
             + ' wrong-answer mastery is restored from wrong-book events collected since v160 — items added earlier are not retroactively counted.',
-          challenge: 'All dimensions use the same algorithm; dimensions without evidence stay “Not collected” instead of 0.'
+          challenge: 'All dimensions use the same algorithm; dimensions without evidence stay “Not collected” instead of 0.',
+          expCsv: 'Export view CSV', expOne: 'Export student detail'
         }
       };
       function avLang() { return document.documentElement.lang === 'en' ? 'en' : 'zh'; }
@@ -1082,6 +1084,69 @@ emitted = target;
         var vals = AV_DIMS.map(function (d) { return r && r.s ? r.s.dims[d.k] : null; });
         box.innerHTML = avRadarSVG(vals, r && r.s ? r.s.total : null, avT('overall'));
       }
+
+      /* ===== v169 教师端 CSV 导出（本机生成，不上云） =====
+         三个粒度一个来源：当前筛选（年级/班级）就是「班级/年级导出」；
+         展开某个学生后点「导出该生明细」就是「个人导出」。
+         导出的只是教师在视图里已经能看到的分数与证据数字，文件落教师本机，
+         不经云端、不改任何口径；null 维照旧写「待采集」，不用 0 冒充。 */
+      function avCsvField(v) {
+        v = String(v == null ? '' : v);
+        return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+      }
+      function avDownloadCsv(name, header, rows) {
+        var lines = [header].concat(rows).map(function (r) { return r.map(avCsvField).join(','); });
+        try {
+          var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+          try { if (typeof ibankToast === 'function') ibankToast('已导出 ' + rows.length + ' 行（仅本机）'); } catch (e) {}
+        } catch (e) { /* 隐私模式 Blob 受限：静默降级 */ }
+      }
+      function avExportCsv(rows, scopeTxt) {
+        if (!rows || !rows.length) return;
+        var en = avLang() === 'en';
+        var head = (en ? ['Name', 'Class', 'UserID'] : ['姓名', '班级', '用户ID'])
+          .concat(AV_DIMS.map(function (d) { return avDim(d); }))
+          .concat([avT('total'), en ? 'Evidence' : '证据点', en ? 'Last active' : '最近活跃']);
+        var data = rows.map(function (r) {
+          var row = [r.p.name, r.p.cls, r.uid];
+          AV_DIMS.forEach(function (d) {
+            row.push(r.s && r.s.dims[d.k] != null ? r.s.dims[d.k] : avT('na'));
+          });
+          row.push(r.s && r.s.total != null ? r.s.total : avT('na'));
+          row.push(r.s ? r.s.obsHave + '/' + r.s.obsTotal : '—');
+          row.push(r.last ? new Date(r.last).toISOString().slice(0, 10) : '—');
+          return row;
+        });
+        var scope = String(scopeTxt || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
+        avDownloadCsv('iBank五维达成_' + scope + '_' + new Date().toISOString().slice(0, 10) + '.csv', head, data);
+      }
+      function avExportStudent(r) {
+        if (!r || !r.s) return;
+        var en = avLang() === 'en';
+        var head = en ? ['Item', 'Score', 'Evidence'] : ['观测点', '得分', '证据说明'];
+        var data = [];
+        AV_DIMS.forEach(function (d) {
+          data.push([
+            (en ? d.en : d.zh) + (en ? ' (line ' + d.line + ')' : '（达标线 ' + d.line + '）'),
+            r.s.dims[d.k] == null ? avT('na') : r.s.dims[d.k], ''
+          ]);
+        });
+        data.push([avT('overall'), r.s.total == null ? avT('na') : r.s.total, '']);
+        Object.keys(r.s.val).forEach(function (k) {
+          if (r.s.val[k] == null) return;
+          data.push([k, r.s.val[k], r.s.ev && r.s.ev[k] ? r.s.ev[k] : '']);
+        });
+        var safeName = String(r.p.name || '').replace(/[\\/:*?"<>|\s]+/g, '_');
+        avDownloadCsv('iBank五维明细_' + safeName + '_' + r.p.cls + '_' + new Date().toISOString().slice(0, 10) + '.csv', head, data);
+      }
+
       function renderAvBoard() {
         var body = document.getElementById('av-board-body');
         var title = document.getElementById('av-board-title');
@@ -1140,7 +1205,8 @@ emitted = target;
             + '<span class="avb-v">' + (v == null ? esc(avT('na')) : v) + '</span></div>';
         });
         h += '</div></div>'
-          + '<p class="avb-hint">' + esc(avT('hint')) + '</p>'
+          + '<p class="avb-hint">' + esc(avT('hint'))
+          + ' <button type="button" class="sim-btn ghost" id="av-export">' + esc(avT('expCsv')) + '</button></p>'
           + '<table class="pj-bt-tb avb-tb"><thead><tr><th>' + esc(avT('student'))
           + '</th><th>' + esc(avT('cls')) + '</th>'
           + AV_DIMS.map(function (d) { return '<th>' + esc(avDim(d)) + '</th>'; }).join('')
@@ -1164,11 +1230,19 @@ emitted = target;
               ev += '<span><b>' + esc(k) + '</b> ' + esc(r.s.val[k]) + '</span>';
             });
           }
-          ev += '</div></div></td></tr>';
+          ev += '</div>';
+          if (r.s) {
+            ev += '<div style="margin-top:8px"><button type="button" class="sim-btn ghost" data-av-exp-export="' + i + '">'
+              + esc(avT('expOne')) + '</button></div>';
+          }
+          ev += '</div></td></tr>';
           h += ev;
         });
         h += '</tbody></table>';
         body.innerHTML = h;
+        /* v169：导出当前筛选视图（班级/年级粒度） */
+        var xbtn = document.getElementById('av-export');
+        if (xbtn) xbtn.onclick = function () { avExportCsv(rows, scopeTxt); };
         /* v158：切筛选 / 切语言重渲染后，恢复之前展开的学生行（雷达图懒注入） */
         if (avSel >= 0 && avSel < rows.length) {
           var exp = body.querySelector('[data-av-exp="' + avSel + '"]');
@@ -1341,6 +1415,13 @@ emitted = target;
         var b = document.getElementById('av-board-body');
         if (!b) return;
         b.addEventListener('click', function (e) {
+          /* v169：展开明细里的「导出该生明细」按钮先拦截，不触发行展开 */
+          var xb = e.target.closest ? e.target.closest('[data-av-exp-export]') : null;
+          if (xb) {
+            var xi = parseInt(xb.getAttribute('data-av-exp-export'), 10);
+            if (avBoardRows[xi]) avExportStudent(avBoardRows[xi]);
+            return;
+          }
           var tr = e.target.closest ? e.target.closest('[data-av-row]') : null;
           if (!tr) return;
           var i = parseInt(tr.getAttribute('data-av-row'), 10);
