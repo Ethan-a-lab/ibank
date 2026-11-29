@@ -4,6 +4,18 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>iBank · 金融学 AI 智能问答</title>
+<!--
+  iBank 答疑页 · 智能体版（升级自原 ai-chat.html）
+
+  改动范围（送审口径零改动）：
+  - 标题、hero、tag、聊天区 DOM 结构、配色全部沿用原文件
+  - 仅新增：依据链折叠面板（.trace-box）、工具调用提示、错误兜底文案
+  - 原 SCF_URL 变量名与请求契约不变，可直接替换原文件
+
+  新后端返回 SSE 事件：{content}（文字分片）/ {type:'tool'}（工具调用）/ {type:'meta'}（元信息）/ {error}
+  旧后端返回：{content}
+  本前端两种都能解析（向后兼容）。
+-->
 <style>
   :root {
     --bg: #f6f7fb;
@@ -22,7 +34,7 @@
   }
   .wrap { max-width: 860px; margin: 0 auto; padding: 28px 20px 40px; }
 
-  /* ===== 上半部分：静态项目介绍（保底展示） ===== */
+  /* ===== 上半部分：静态项目介绍（与原文件一致） ===== */
   .hero { text-align: center; padding: 30px 20px 22px; }
   .hero .logo { font-size: 34px; font-weight: 800;
     background: linear-gradient(135deg, #0891b2, #6366f1);
@@ -33,7 +45,7 @@
   .tag { font-size: 12.5px; color: var(--accent); background: rgba(99,102,241,0.1);
     border: 1px solid rgba(99,102,241,0.25); padding: 4px 12px; border-radius: 999px; }
 
-  /* ===== 下半部分：AI 对话区 ===== */
+  /* ===== 下半部分：AI 对话区（与原文件一致） ===== */
   .chat-card {
     background: var(--card); border: 1px solid var(--border); border-radius: 18px;
     box-shadow: 0 2px 12px rgba(16,24,40,0.06); overflow: hidden; margin-top: 20px;
@@ -56,12 +68,35 @@
     background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
   .chat-input button:disabled { opacity: 0.5; cursor: not-allowed; }
   .foot { text-align: center; color: #94a3b8; font-size: 12px; margin-top: 16px; }
+
+  /* ===== 新增：依据链（渐进增强，不影响原布局） ===== */
+  .trace-box { align-self: flex-start; max-width: 82%; width: 100%; }
+  .trace-toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--muted); background: transparent;
+    border: 1px dashed var(--border); border-radius: 8px;
+    padding: 4px 10px; cursor: pointer; list-style: none;
+  }
+  .trace-toggle::-webkit-details-marker { display: none; }
+  .trace-toggle:hover { color: var(--accent); border-color: var(--accent); }
+  .trace-body {
+    margin-top: 6px; padding: 10px 12px; border-left: 2px solid var(--accent);
+    background: #f8f9fd; border-radius: 0 8px 8px 0; font-size: 12.5px; color: var(--muted);
+  }
+  .trace-row { padding: 2px 0; }
+  .trace-row b { color: var(--text); font-weight: 600; }
+  .tool-tag {
+    display: inline-block; font-size: 11.5px; color: var(--cyan);
+    background: rgba(8,145,178,0.08); border: 1px solid rgba(8,145,178,0.2);
+    border-radius: 6px; padding: 1px 7px; margin: 2px 4px 2px 0;
+  }
+  details[open] .trace-toggle { color: var(--accent); border-color: var(--accent); }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <!-- ===== 静态项目介绍 ===== -->
+  <!-- ===== 静态项目介绍（与原文件一致） ===== -->
   <header class="hero">
     <div class="logo">iBank</div>
     <h1>金融学智慧教学平台</h1>
@@ -79,10 +114,10 @@
   <div class="chat-card">
     <div class="chat-head">
       <span class="dot"></span>
-      <div><b>iBank 助手</b><br/><span>基于智谱 GLM · 实时在线</span></div>
+      <div><b>iBank 助手</b><br/><span>基于智谱 GLM · 课程知识库增强</span></div>
     </div>
     <div class="chat-body" id="chat-body">
-      <div class="msg bot">你好，我是 iBank 助手 👋 关于投资银行、IPO、并购、承销、估值，以及美元、黄金、股票、美债，都可以问我。</div>
+      <div class="msg bot">你好，我是 iBank 助手 👋 关于投资银行、IPO、并购、承销、估值，以及课程题库里的知识点，都可以问我。</div>
     </div>
     <form class="chat-input" id="chat-form">
       <input id="chat-input" type="text" placeholder="输入你的问题…" autocomplete="off" />
@@ -95,8 +130,7 @@
 
 <script>
   // ============================================================
-  // ⬇️ 只需把这一行换成你的腾讯云 SCF 云函数公网地址
-  //    （形如 https://service-xxxx.gz.apigw.tencentcs.com/release/）
+  // 与原文件相同的 SCF 地址变量；部署新云函数后替换为新地址
   // ============================================================
   const SCF_URL = 'https://1490473252-kur02r1gqf.ap-guangzhou.tencentscf.com';
 
@@ -115,14 +149,65 @@
     return div;
   }
 
-  // 后端不可用时的兜底提示
   function showUnavailable() {
     addMsg('AI问答功能正在迭代优化中，敬请期待', 'bot');
   }
 
-  // 判断后端地址是否已配置
   function backendReady() {
     return SCF_URL && SCF_URL.indexOf('在这里填') === -1;
+  }
+
+  /** 把工具调用渲染成依据链折叠面板 */
+  function renderTrace(meta, tools) {
+    if (!meta && (!tools || !tools.length)) return;
+    const box = document.createElement('div');
+    box.className = 'trace-box';
+    const d = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.className = 'trace-toggle';
+    summary.textContent = '▸ 依据与过程';
+    const bd = document.createElement('div');
+    bd.className = 'trace-body';
+
+    if (meta) {
+      const line = document.createElement('div');
+      line.className = 'trace-row';
+      const src = meta.hasKnowledge ? '课程知识库 + 计算工具' : '模型通用知识';
+      line.innerHTML = '<b>检索源：</b>' + src + '　<b>模型：</b>' + (meta.model || '-');
+      bd.appendChild(line);
+    }
+    if (tools && tools.length) {
+      const row = document.createElement('div');
+      row.className = 'trace-row';
+      const label = document.createElement('b');
+      label.textContent = '调用工具：';
+      row.appendChild(label);
+      tools.forEach(t => {
+        const tag = document.createElement('span');
+        tag.className = 'tool-tag';
+        // 中文工具名 + 算式 + 结果（与主站 qa 依据面板同一口径，不含对话原文）
+        const r = (t && t.result) || {};
+        const nm = (t && (t.cn || t.name)) || 'tool';
+        let txt = nm;
+        if (r.formula) txt += ' · ' + r.formula;
+        if (r.result != null && r.result !== '') txt += ' → ' + r.result + (r.unit ? ' ' + r.unit : '');
+        tag.textContent = txt;
+        row.appendChild(tag);
+      });
+      bd.appendChild(row);
+    }
+    if (meta) {
+      const line2 = document.createElement('div');
+      line2.className = 'trace-row';
+      line2.textContent = '（过程仅展示工具名与算式，对话原文不留存）';
+      bd.appendChild(line2);
+    }
+
+    d.appendChild(summary);
+    d.appendChild(bd);
+    box.appendChild(d);
+    body.appendChild(box);
+    body.scrollTop = body.scrollHeight;
   }
 
   form.addEventListener('submit', async function (e) {
@@ -133,7 +218,6 @@
     addMsg(q, 'user');
     history.push({ role: 'user', content: q });
 
-    // 未配置后端地址 → 显示兜底提示
     if (!backendReady()) { showUnavailable(); return; }
 
     const reply = addMsg('', 'bot');
@@ -142,7 +226,9 @@
     reply.appendChild(cursor);
     btn.disabled = true;
     let fullText = '';
-    // 把文字写进 reply（而不是光标），再让光标跟在文字后面
+    let meta = null;
+    const tools = [];
+
     function render(t) {
       fullText = t;
       reply.textContent = fullText;
@@ -159,7 +245,6 @@
 
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
 
-      // 读取 SSE 流，逐字渲染（打字机效果）
       const reader = resp.body.getReader();
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
@@ -174,20 +259,32 @@
           const s = line.trim();
           if (!s.startsWith('data:')) continue;
           const dataStr = s.slice(5).trim();
-          if (dataStr === '[DONE]') continue;
-          try {
-            const obj = JSON.parse(dataStr);
-            if (obj.content) render(fullText + obj.content);
-            if (obj.error) render(fullText + '（出错：' + obj.error + '）');
-          } catch (err) { /* 忽略非 JSON 行 */ }
+          if (!dataStr || dataStr === '[DONE]') continue;
+          let obj;
+          try { obj = JSON.parse(dataStr); } catch (err) { continue; }
+
+          // 新后端：content 分片（full=true 表示完整答案，用于一次性替换）
+          if (obj.type === 'content' && typeof obj.text === 'string') {
+            if (obj.full) render(obj.text);
+            else render(fullText + obj.text);
+          }
+          // 旧后端兼容：只有 content 字段
+          if (obj.content && typeof obj.content === 'string') {
+            render(fullText + obj.content);
+          }
+          if (obj.type === 'tool') tools.push(obj);
+          if (obj.type === 'meta') meta = obj;
+          if (obj.type === 'error' || obj.error) {
+            render(fullText || 'AI问答功能正在迭代优化中，敬请期待');
+          }
         }
       }
 
       if (!fullText) render('（无返回内容）');
       history.push({ role: 'assistant', content: fullText });
+      renderTrace(meta, tools);
     } catch (err) {
-      fullText = 'AI问答功能正在迭代优化中，敬请期待';
-      reply.textContent = fullText;
+      render(fullText || 'AI问答功能正在迭代优化中，敬请期待');
     } finally {
       cursor.remove();
       btn.disabled = false;

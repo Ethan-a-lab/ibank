@@ -15,7 +15,7 @@
  * 注意：Service Worker 只在 https 或 localhost 下生效；双击 file:// 打开时注册会被跳过。
  */
 
-const CACHE_VERSION = 'ibank-v52';   // v166 i18n 全站覆盖：教师端拆豁免 + 字典增补 + ai-chat/uc 接入语言层
+const CACHE_VERSION = 'ibank-v53';   // v168 智能体依据链：qa 模块接入 Function Calling 工具事件（app-core 事件透传 + 依据面板新增计算工具行）
 const CACHE_NAME = `ibank-shell-${CACHE_VERSION}`;   // v154 误删此行，2026-11-28 20:22 恢复
 
 /* ★总开关：想把 PWA 停掉，只把这个 true 改成 false，然后推送一次。

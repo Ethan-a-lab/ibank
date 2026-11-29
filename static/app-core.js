@@ -517,7 +517,7 @@ document.addEventListener('keydown', function (e) {
     // ===== 接入智谱大模型 =====
     const SCF_URL = 'https://1490473252-kur02r1gqf.ap-guangzhou.tencentscf.com';
 
-    async function streamFromSCF(history, onDelta) {
+    async function streamFromSCF(history, onDelta, onEvent) {
       const resp = await fetch(SCF_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -540,6 +540,12 @@ document.addEventListener('keydown', function (e) {
           if (ds === '[DONE]') continue;
           try {
             const obj = JSON.parse(ds);
+            /* v168 智能体事件透传：后端 Function Calling 的 {type:'tool'} 与
+               元信息 {type:'meta'} 交给调用方渲染依据链；旧后端没有这两类
+               事件，第三个参数不传时行为与原来完全一致（向后兼容）。 */
+            if (typeof onEvent === 'function' && obj && (obj.type === 'tool' || obj.type === 'meta')) {
+              try { onEvent(obj); } catch (e2) { /* 依据链异常不影响回答主流程 */ }
+            }
             if (obj.content) onDelta(obj.content);
             if (obj.error) onDelta('（出错：' + obj.error + '）');
           } catch (e) { /* 跳过非 JSON 行 */ }
@@ -1588,14 +1594,15 @@ document.addEventListener('keydown', function (e) {
       function esc2(s) {
         return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
-      function addBasis(main, q, local, ms) {
+      function addBasis(main, q, local, ms, agentTools) {
         var m = qaMatch(q);
         var box = document.createElement('details');
         box.className = 'qa-basis';
         // v49：默认折叠（不写 open 属性），标题行给出可核验摘要
+        // v168：本回答调用过计算工具时，标题行如实标注
         var tip = local
           ? '本地题库回落'
-          : '知识库检索 + 大模型生成';
+          : (agentTools && agentTools.length ? '知识库检索 + 计算工具 + 大模型生成' : '知识库检索 + 大模型生成');
         var h = '<summary><span>📚 本次回答依据</span>'
           + '<span class="btip">' + esc2(tip) + '</span>'
           + '<span class="caret" aria-hidden="true">▶</span></summary>'
@@ -1606,6 +1613,24 @@ document.addEventListener('keydown', function (e) {
         } else {
           h += '<div class="brow"><span class="bk">知识库</span><span class="bv">iBank 课程知识库（' + KB_DOCS + ' 篇文档 / ' + KB_CHUNKS + ' 切片）· 检索增强</span></div>';
           h += '<div class="brow"><span class="bk">推理引擎</span><span class="bv">智谱 GLM（大模型生成，答案不限于原文）</span></div>';
+        }
+        // v168 智能体依据链：后端 Function Calling 的工具调用事件（只含算式与数值，
+        //   不含对话原文，沿用隐私口径）。每个片段独立标签，i18n 可按短语粒度翻译。
+        if (agentTools && agentTools.length) {
+          h += '<div class="brow"><span class="bk">计算工具</span><span class="bv">'
+            + agentTools.map(function (t) {
+                var r = (t && t.result) || {};
+                var nm = esc2((t && (t.cn || t.name)) || 'tool');
+                var fm = r.formula ? esc2(r.formula) : '';
+                var rs = (r.result != null && r.result !== '')
+                  ? esc2(String(r.result)) + (r.unit ? ' ' + esc2(r.unit) : '')
+                  : '';
+                return '<span class="atool">' + nm
+                  + (fm ? '<em>' + fm + '</em>' : '')
+                  + (rs ? '<b>→ ' + rs + '</b>' : '')
+                  + '</span>';
+              }).join('')
+            + '</span></div>';
         }
         if (m.ch) {
           h += '<div class="brow"><span class="bk">命中章节</span><span class="bv"><a data-goto="p-graph" data-ch="' + esc2(m.ch) + '">' + esc2(m.ch + (m.title ? ' ' + m.title : '')) + ' ↗</a></span></div>';
@@ -2061,6 +2086,7 @@ document.addEventListener('keydown', function (e) {
         sendBtn.setAttribute('aria-label', '停止生成');
         setStatus('busy', '思考中…');
         var full = '';
+        var agentTools = [];   // v168：本回答的工具调用轨迹（后端 {type:'tool'} 事件）
         var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
         var ttfb = 0;
         var done = function (finalText, local) {
@@ -2076,7 +2102,7 @@ document.addEventListener('keydown', function (e) {
           addTools(b.row, b.main, b.bub, finalText, qaRelated(q), aid);
           // v49：可核验依据面板（默认折叠的 details；实测用时 + 站内匹配到的章节/案例 + 兜底如实标注）
           var nowT = (window.performance && performance.now) ? performance.now() : Date.now();
-          addBasis(b.main, q, local, local ? null : { ttfbMs: ttfb, totalMs: nowT - t0, chars: (finalText || '').length });
+          addBasis(b.main, q, local, local ? null : { ttfbMs: ttfb, totalMs: nowT - t0, chars: (finalText || '').length }, agentTools);
           history.push({ role: 'assistant', content: finalText });
           lastReply = finalText;
           // ★行为埋点：AI 问答次数。此前全站没有任何 track('qa', …) 调用，
@@ -2122,6 +2148,9 @@ document.addEventListener('keydown', function (e) {
           b.bub.classList.add('streaming');
           b.bub.innerHTML = phaseHTML(2) + mdToHtml(full);
           log.scrollTop = log.scrollHeight;
+        }, function (ev) {
+          /* v168 智能体事件：工具调用入轨迹，供依据面板展示 */
+          if (ev && ev.type === 'tool') agentTools.push(ev);
         }).then(function () {
           if (aborted) { done(full || '（已停止生成）', false); return; }
           if (!full) { done(answer(q), true); return; }

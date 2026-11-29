@@ -2343,6 +2343,12 @@
     .qa-basis .bv { color: var(--text); min-width: 0; flex: 1 1 auto; }
     .qa-basis .bv a { color: var(--accent-text); text-decoration: none; }
     .qa-basis .bv a:hover { text-decoration: underline; }
+    /* v168 智能体工具链片段：工具名 + 算式 + 结果，浅青底色与工具标签族一致 */
+    .qa-basis .bv .atool { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px;
+      padding: 2px 8px; margin: 2px 6px 2px 0; border-radius: 8px;
+      background: rgba(8,145,178,.07); border: 1px solid rgba(8,145,178,.22); }
+    .qa-basis .bv .atool em { font-style: normal; color: var(--muted); }
+    .qa-basis .bv .atool b { color: var(--accent-text); font-weight: 600; }
     .qa-basis .off { color: var(--text); font-weight: 600; }
     .qa-basis .warn { margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--panel-border); }
 
