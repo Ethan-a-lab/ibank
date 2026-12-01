@@ -21,8 +21,13 @@
   var STORE = 'ibank_qa_chain';        // 学生主动保存的对话原文（本机）
   var RVKEY = 'ibank_qa_review';       // v154：学生显式提交的质疑/修正（本机）
   var SHKEY = 'ibank_qa_share';        // v156：教师可见摘要的授权状态（本机，可撤销）
+  var SMKEY = 'ibank_qa_summary';      // v172：学生自写的探究小结（本机，授权后随统计上传）
   var EVKEY = 'ibank_events_local';    // 行为埋点（本机镜像，只读统计）
   var MAX_ITEMS = 30;                  // 最多留 30 条成果链，防本机膨胀
+  /* v172：小结是学生自己的反思产出，不是 AI 对话原文、不是原始提问原文。
+     两个下拉标签用中文存（与成果链原文同口径，面板 data-i18n-skip 不翻译学生 UGC）。 */
+  var WHY_OPTS = ['', '问得太宽', '说法不准', '想换个角度', 'AI 答偏了'];
+  var DOUBT_OPTS = ['', '算错了', '依据不足', '口径不符', '逻辑不通', '没答到点上'];
 
   function q(id) { return document.getElementById(id); }
   function esc(s) {
@@ -175,14 +180,86 @@
     }).join('');
   }
 
+  /* ---------- v172 探究小结：学生自写反思，本机保存；授权后随统计上传 ---------- */
+  function summary() {
+    var v = ls(SMKEY, null);
+    return (v && typeof v === 'object' && !Array.isArray(v)) ? v : null;
+  }
+  function saveSummary(v) {
+    try {
+      if (v) localStorage.setItem(SMKEY, JSON.stringify(v));
+      else localStorage.removeItem(SMKEY);
+      return true;
+    } catch (e) { toast(L('保存失败：本机存储空间不足', 'Save failed: local storage is full')); return false; }
+  }
+  function fillSelect(sel, opts, cur) {
+    if (!sel) return;
+    sel.innerHTML = opts.map(function (o) {
+      return '<option value="' + esc(o) + '"' + (o === cur ? ' selected' : '') + '>' + esc(o || L('（未选择）', '(none)')) + '</option>';
+    }).join('');
+  }
+  function renderSummary() {
+    var s = summary();
+    var goal = q('qc-sm-goal'), why = q('qc-sm-why'), doubt = q('qc-sm-doubt'), take = q('qc-sm-takeaway');
+    if (goal) goal.value = s ? (s.goal || '') : '';
+    if (take) take.value = s ? (s.takeaway || '') : '';
+    fillSelect(why, WHY_OPTS, s ? s.why : '');
+    fillSelect(doubt, DOUBT_OPTS, s ? s.doubt : '');
+    var st = q('qc-sm-state');
+    if (st) st.textContent = s
+      ? L('已保存 · ' + fmt(s.ts) + ' · 授权后老师可见这段小结', 'Saved ' + fmt(s.ts) + ' — visible to your teacher once you consent')
+      : L('尚未填写。这段小结由你自己写，老师看到的不是 AI 原文。', 'Not written yet. This is your own reflection, not the AI transcript.');
+  }
+  function saveSummaryFromForm() {
+    var goal = q('qc-sm-goal'), take = q('qc-sm-takeaway');
+    var g = String((goal && goal.value) || '').trim().slice(0, 60);
+    var t = String((take && take.value) || '').trim().slice(0, 200);
+    var why = String((q('qc-sm-why') && q('qc-sm-why').value) || '').slice(0, 20);
+    var doubt = String((q('qc-sm-doubt') && q('qc-sm-doubt').value) || '').slice(0, 20);
+    if (!g && !t) { toast(L('至少写一句小结再保存', 'Write at least one line before saving')); return false; }
+    var prev = summary();
+    var rec = { ts: Date.now(), goal: g, why: why, doubt: doubt, takeaway: t, rev: (prev ? (prev.rev || 1) + 1 : 1) };
+    if (!saveSummary(rec)) return false;
+    renderSummary();
+    resyncShare();
+    toast(L('小结已保存到本机', 'Summary saved on this device'));
+    return true;
+  }
+  function clearSummary() {
+    if (!summary()) { toast(L('还没有小结可删除', 'No summary to delete')); return false; }
+    if (!window.confirm(L('确定删除这段探究小结吗？本机删除；已上传的快照会在下次续传时更新。',
+      'Delete this reflection? It is removed locally; the shared snapshot updates on next sync.'))) return false;
+    saveSummary(null);
+    renderSummary();
+    resyncShare();
+    toast(L('小结已删除', 'Summary deleted'));
+    return true;
+  }
+  /* 打包成 JSON 字符串交给 track 的 detail（app-auth 只对 sum 放宽到 500）。
+     总长限 400 留足余量；不含 AI 回答、原始提问或质疑理由原文。 */
+  function summaryWire() {
+    var s = summary(); if (!s) return '';
+    var pkg = { g: (s.goal || '').slice(0, 60), w: (s.why || '').slice(0, 20),
+      d: (s.doubt || '').slice(0, 20), t: (s.takeaway || '').slice(0, 200), ts: s.ts || 0 };
+    return JSON.stringify(pkg).slice(0, 400);
+  }
+
   function applyLabels() {
     var h4 = root.querySelectorAll('.qc-sec h4');
     if (h4[0]) h4[0].innerHTML = L('① 过程统计 <span class="qc-tag">自动 · 只记数字</span>',
       '① Process log <span class="qc-tag">Automatic · numbers only</span>');
     if (h4[1]) h4[1].innerHTML = L('② 我的成果链 <span class="qc-tag">主动保存 · 可删</span>',
       '② My chain <span class="qc-tag">Saved by you · deletable</span>');
-    if (h4[2]) h4[2].innerHTML = L('④ 教师可见摘要 <span class="qc-tag">主动授权 · 可撤销</span>',
+    var sh = q('qc-share-h');
+    if (sh) sh.innerHTML = L('④ 教师可见摘要 <span class="qc-tag">主动授权 · 可撤销</span>',
       '④ Teacher-visible summary <span class="qc-tag">user-consented · revocable</span>');
+    var smh = q('qc-summary-h');
+    if (smh) smh.innerHTML = L('探究小结 <span class="qc-tag">自写 · 可编辑</span>',
+      'My reflection <span class="qc-tag">your words · editable</span>');
+    var smlead = q('qc-sm-lead');
+    if (smlead) smlead.textContent = L(
+      '用自己的话写：我想弄清什么、为什么改问、质疑了哪类问题、最后得出什么结论。这是你自己的思考产出——不是 AI 原文，也不是原始提问；请勿写姓名学号。授权后老师能看到这段文字。',
+      'In your own words: what you wanted to find out, why you rephrased, what kind of answer you challenged, and what you concluded. This is your own reflection — not the AI transcript and not your raw question. Please do not include personal details. Once you consent, your teacher can read it.');
     var h3 = q('qc-rv-h');
     if (h3) h3.innerHTML = L('③ 质疑与修正 <span class="qc-tag">显式留痕 · 本机</span>',
       '③ Challenges & fixes <span class="qc-tag">Explicit · on this device</span>');
@@ -191,8 +268,8 @@
       'Disagree with an answer? Say so, and explain why — that is what turns a transcript into your own chain.');
     var lead = root.querySelector('.qc-lead');
     if (lead) lead.innerHTML = L(
-      '系统只自动记录<b>次数与轮次</b>（不问你写了什么）；<b>对话原文只有你自己点「保存这一轮」才会存到本机</b>，随时可删、可导出。云端只收结构化数字，不收提问原文。',
-      'The system logs <b>counts and turns only</b> (not what you wrote); <b>the transcript is saved to this device only when you tap “Save this conversation”</b>, and can be deleted or exported any time. The cloud receives structured numbers, never your question text.');
+      '系统只自动记录<b>次数与轮次</b>（不问你写了什么）；<b>对话原文只有你自己点「保存这一轮」才会存到本机</b>，随时可删、可导出。<b>你可以另写一段「探究小结」</b>——那是你自己的话，授权后才给老师看；AI 对话原文与质疑理由原文不上传。',
+      'The system logs <b>counts and turns only</b> (not what you wrote); <b>the transcript is saved to this device only when you tap “Save this conversation”</b>, and can be deleted or exported any time. <b>You can also write a reflection in your own words</b> — shared only if you consent; the AI transcript and your challenge reasons are never uploaded.');
     var st = q('qc-save'), ex = q('qc-export'), cl = q('qc-clear');
     if (st) st.textContent = L('保存这一轮对话', 'Save this conversation');
     if (ex) ex.textContent = L('导出成果链', 'Export chain');
@@ -208,10 +285,13 @@
   function sharePayload(s, rv) {
     var ch = rv.filter(function (r) { return r.type === 'challenge'; }).length;
     var fx = rv.filter(function (r) { return r.type === 'revise'; }).length;
-    return {
-      ch: ch, fx: fx,
-      sig: [s.n, s.follow, s.revise, s.regen, ch, fx, s.sessions, s.avgQ].join('|')
-    };
+    var sm = summaryWire();
+    /* v172：小结内容变了也要续传（学生改了结论但数字没动的情况）。
+       只在学生真写了小结时才追加第 9 段——没写小结时 sig 与 v140 起的 8 段格式
+       逐字节一致，老快照与既有断言都不受影响。 */
+    var parts = [s.n, s.follow, s.revise, s.regen, ch, fx, s.sessions, s.avgQ];
+    if (sm) parts.push(sm.length + ':' + sm.slice(-24));
+    return { ch: ch, fx: fx, sum: sm, sig: parts.join('|') };
   }
   /* v157：授权状态下新提问 / 新质疑后自动续传最新快照（仍只传数字，原文不出本机）。
      教师端按学生取最新一条，旧快照自动被覆盖，不会重复累加。60 秒节流防刷事件表。 */
@@ -227,7 +307,8 @@
       try {
         window.__ibankTrack('qa_share', {
           n: s.n, turns: s.turns, follow: s.follow, revise: s.revise, regen: s.regen,
-          challenge: pl.ch, fix: pl.fx, sessions: s.sessions, avgq: s.avgQ, rv: rv.length
+          challenge: pl.ch, fix: pl.fx, sessions: s.sessions, avgq: s.avgQ, rv: rv.length,
+          sum: pl.sum || undefined
         });
       } catch (e) { /* 上报失败不影响本机授权状态 */ }
     }
@@ -237,8 +318,8 @@
   function renderShare() {
     var btn = q('qc-share'), state = q('qc-share-state'), note = q('qc-share-note');
     if (note) note.textContent = L(
-      '默认不上传。授权后只把提问次数、追问 / 改问 / 质疑 / 修正的次数与字数发给教师看板，对话原文与理由原文永远只在本机。',
-      'Off by default. Once authorized, only counts and lengths (questions, follow-ups, revisions, challenges, fixes) reach the teacher dashboard. Your question text and reasons stay on this device.');
+      '默认不上传。授权后把提问等次数，连同你写的「探究小结」发给教师看板；AI 对话原文与质疑理由原文永远只在本机。',
+      'Off by default. Once authorized, your counts plus the reflection you wrote reach the teacher dashboard. The AI transcript and your challenge reasons stay on this device.');
     if (!btn) return;
     var on = !!shared();
     btn.textContent = on ? L('撤销授权', 'Revoke access') : L('授权上传脱敏摘要', 'Share anonymized summary');
@@ -246,7 +327,7 @@
     if (state) {
       var v = shared();
       state.textContent = on
-        ? L('已授权 · ' + fmt(v.ts) + ' 上传，教师可见统计数字', 'Shared ' + fmt(v.ts) + ' — teacher sees counts only')
+        ? L('已授权 · ' + fmt(v.ts) + ' 上传，教师可见统计与你写的小结', 'Shared ' + fmt(v.ts) + ' — teacher sees counts and your reflection')
         : L('未授权 · 教师看不到你的成果链', 'Not shared — your chain is invisible to the teacher');
     }
   }
@@ -266,7 +347,8 @@
       try {
         window.__ibankTrack('qa_share', {
           n: s.n, turns: s.turns, follow: s.follow, revise: s.revise, regen: s.regen,
-          challenge: pl.ch, fix: pl.fx, sessions: s.sessions, avgq: s.avgQ, rv: rv.length
+          challenge: pl.ch, fix: pl.fx, sessions: s.sessions, avgq: s.avgQ, rv: rv.length,
+          sum: pl.sum || undefined
         });
       } catch (e) { /* 上报失败不阻断授权状态 */ }
     }
@@ -305,6 +387,9 @@
   function bind() {
     var save = q('qc-save'), exp = q('qc-export'), clear = q('qc-clear'), share = q('qc-share');
     if (share) share.addEventListener('click', window.__ibankQaShare);
+    var smSave = q('qc-sm-save'), smClear = q('qc-sm-clear');
+    if (smSave) smSave.addEventListener('click', saveSummaryFromForm);
+    if (smClear) smClear.addEventListener('click', clearSummary);
     if (save) save.addEventListener('click', function () {
       var dump = (typeof window.__ibankQaDump === 'function') ? window.__ibankQaDump() : [];
       var u = dump.filter(function (m) { return m.role === 'user'; });
@@ -366,7 +451,7 @@
     if (panel) panel.addEventListener('toggle', function () { if (panel.open) { renderStats(); renderList(); renderReviews(); } });
   }
 
-  function renderAll() { renderStats(); renderList(); renderReviews(); }
+  function renderAll() { renderStats(); renderList(); renderReviews(); renderSummary(); }
   ensureReviewSection();
   applyLabels();
   bind();
@@ -380,5 +465,11 @@
   try { window.addEventListener('ibk:lang', function () { applyLabels(); renderAll(); }); } catch (e) {}
   // 供外部（答疑发送成功后）刷新统计，也供验收脚本调用；
   // v157：resync 供答疑发送成功后调用 —— 已授权且数字有变时自动续传快照
-  window.__ibankQaChain = { refresh: renderAll, resync: resyncShare, stats: stats, count: function () { return items().length; } };
+  window.__ibankQaChain = {
+    refresh: renderAll, resync: resyncShare, stats: stats,
+    count: function () { return items().length; },
+    /* v172：供验收与调试的只读/受控接口；save 签名与界面按钮同口径 */
+    summary: summary, summaryWire: summaryWire,
+    saveSummary: saveSummaryFromForm, clearSummary: clearSummary
+  };
 })();

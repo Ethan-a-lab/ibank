@@ -363,11 +363,14 @@
         //   教师后台因此看不到「哪一组押了哪条路」。现在把白名单以外的自定义键统一压进 detail，
         //   原样保留键名（project / pick / group / action / via / state），后台直接按字段聚合，无需给表加列。
         var extra = {};
+        /* v172：学生自写的「探究小结」是一段完整反思文本，40 字截断会把它切成半句。
+           只对 sum 一个键放宽到 500（学生端已自限总长 400），其余字段口径完全不变。 */
+        var LONG_FIELD_LIMIT = { sum: 500 };
         Object.keys(payload).forEach(function (k) {
           if (payload[k] == null) return;
           if (k === 'chapter' || k === 'qtype' || k === 'correct' || k === 'module' ||
             k === 'duration' || k === 'detail') return;
-          extra[k] = String(payload[k]).slice(0, 40);
+          extra[k] = String(payload[k]).slice(0, LONG_FIELD_LIMIT[k] || 40);
         });
         if (Object.keys(extra).length) rec.detail = JSON.stringify(extra);
         else if (payload.detail != null) rec.detail = String(payload.detail).slice(0, 500);
@@ -1349,8 +1352,10 @@ emitted = target;
           students: '授权学生', asks: '累计提问', chain: '追问/改问', challenge: '质疑/修正',
           avg: '平均提问字数', student: '学生', cls: '班级', questions: '提问', follow: '追问',
           revise: '改问', regen: '重生成', challengeC: '质疑', fixC: '修正', sessions: '会话',
-          na: '待授权', privacy: '只显示学生授权上传的结构化数字，对话原文与理由原文不上传、不可见。',
-          emptySnap: '空快照·待续传'
+          na: '待授权', privacy: '只显示学生授权上传的结构化数字与其自写的探究小结；AI 对话原文与质疑理由原文不上传、不可见。',
+          emptySnap: '空快照·待续传',
+          reflection: '探究小结（学生自写）', goal: '想弄清什么', why: '为什么改问',
+          doubt: '质疑类型', takeaway: '我的结论', updated: '更新于'
         },
         en: {
           title: 'Inquiry chain · shared summaries (class of 2024+)',
@@ -1359,8 +1364,10 @@ emitted = target;
           students: 'Students', asks: 'Total questions', chain: 'Follow-ups / revisions', challenge: 'Challenges / fixes',
           avg: 'Avg. question length', student: 'Student', cls: 'Class', questions: 'Questions', follow: 'Follow-ups',
           revise: 'Revisions', regen: 'Regens', challengeC: 'Challenges', fixC: 'Fixes', sessions: 'Sessions',
-          na: 'Not shared', privacy: 'Only structured numbers that students chose to share are shown. Question text and reasons are never uploaded or visible.',
-          emptySnap: 'empty snapshot · resyncing'
+          na: 'Not shared', privacy: 'Only shared numbers and the reflection students wrote themselves are shown. The AI transcript and challenge reasons are never uploaded or visible.',
+          emptySnap: 'empty snapshot · resyncing',
+          reflection: 'Reflections (written by students)', goal: 'What I wanted to find out', why: 'Why I rephrased',
+          doubt: 'What I challenged', takeaway: 'My conclusion', updated: 'Updated'
         }
       };
       function qcT(k) { var d = QC_TXT[avLang()] || QC_TXT.zh; return d[k] || QC_TXT.zh[k] || k; }
@@ -1388,11 +1395,17 @@ emitted = target;
           /* v170：detail 缺失（v156 时代上传时被网关摘掉 / 兜底裸插）= 空快照。
              「真的是 0」和「没传上来」必须区分开，否则教师会误以为学生没有学习行为。 */
           var emptySnap = !Object.keys(d).length;
+          /* v172：学生自写的探究小结（detail.sum，JSON 字符串）。是学生的反思产出，
+             不是 AI 回答原文，也不是原始提问；教师端只按学生自己的文字原样展示。 */
+          var sm = null;
+          if (typeof d.sum === 'string' && d.sum) {
+            try { var sp = JSON.parse(d.sum); if (sp && typeof sp === 'object' && !Array.isArray(sp)) sm = sp; } catch (x) {}
+          }
           var row = {
             uid: String(e.uid), profile: p, ts: ts, empty: emptySnap,
             n: num('n'), turns: num('turns'), follow: num('follow'), revise: num('revise'),
             regen: num('regen'), challenge: num('challenge'), fix: num('fix'),
-            sessions: num('sessions'), avgq: num('avgq'), rv: num('rv')
+            sessions: num('sessions'), avgq: num('avgq'), rv: num('rv'), sum: sm
           };
           var prev = byUid[row.uid];
           if (!prev || row.ts >= prev.ts) byUid[row.uid] = row;
@@ -1431,7 +1444,34 @@ emitted = target;
               return '<td class="num">' + v + '</td>';
             }).join('') + '<td class="num">' + r.avgq + '</td></tr>';
         });
-        h += '</tbody></table><p class="avb-cap">' + esc(qcT('privacy')) + '</p>';
+        h += '</tbody></table>';
+        /* v172：表格下方展示学生自写的探究小结——让教师看到的不只是次数，
+           还有学生自己的问题概括、改问原因、质疑类型与结论。无小结时不渲染此区。 */
+        function fmtQc(ts) {
+          try {
+            var d = new Date(Number(ts));
+            if (isNaN(d.getTime())) return '';
+            return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)
+              + '-' + ('0' + d.getDate()).slice(-2);
+          } catch (e) { return ''; }
+        }
+        var withSum = rows.filter(function (r) { return r.sum && (r.sum.g || r.sum.t); });
+        if (withSum.length) {
+          h += '<div class="qc-reflect"><h4 class="qc-reflect-t">' + esc(qcT('reflection')) + '</h4>'
+            + withSum.map(function (r) {
+              var s = r.sum;
+              var line = function (label, val) {
+                return val ? '<p><b>' + esc(label) + '：</b>' + esc(val) + '</p>' : '';
+              };
+              return '<div class="qc-reflect-card"><div class="qc-reflect-h">'
+                + esc(r.profile.name) + ' · ' + esc(clsEn(r.profile.cls))
+                + '<span class="qc-reflect-ts">' + esc(qcT('updated')) + ' ' + esc(fmtQc(s.ts)) + '</span></div>'
+                + line(qcT('goal'), s.g) + line(qcT('why'), s.w)
+                + line(qcT('doubt'), s.d) + line(qcT('takeaway'), s.t)
+                + '</div>';
+            }).join('') + '</div>';
+        }
+        h += '<p class="avb-cap">' + esc(qcT('privacy')) + '</p>';
         body.innerHTML = h;
       }
       window.__ibankQcBoard = {

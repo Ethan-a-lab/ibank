@@ -2274,6 +2274,16 @@
     .qc-share-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .qc-share-note { flex: 1 1 100%; font-size: 11.5px; color: var(--muted); line-height: 1.7; }
     .qc-share-state { font-size: 11px; color: var(--muted); }
+    /* v172：探究小结（学生自写，不是 AI 对话原文） */
+    .qc-sm-lead { font-size: 11.5px; line-height: 1.7; color: var(--muted); margin-bottom: 10px; }
+    .qc-sm-form { display: flex; flex-direction: column; gap: 8px; }
+    .qc-sm-row { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--muted); }
+    .qc-sm-row > span { color: var(--text); }
+    .qc-sm-row input, .qc-sm-row select, .qc-sm-row textarea { width: 100%; box-sizing: border-box;
+      font: inherit; font-size: 12px; color: var(--text); background: var(--panel-solid);
+      border: 1px solid var(--panel-border); border-radius: 8px; padding: 7px 9px; }
+    .qc-sm-row textarea { resize: vertical; min-height: 62px; line-height: 1.6; }
+    .qc-sm-state { font-size: 11px; color: var(--muted); }
     .qc-item { border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-solid); overflow: hidden; }
     .qc-item > summary { display: flex; align-items: center; gap: 9px; padding: 10px 12px; cursor: pointer;
       list-style: none; flex-wrap: wrap; }
@@ -3796,3 +3806,15 @@ body.dark:not(.light) .avb-fill { opacity: .9; }
 /* v170 · 成果链授权摘要「空快照」角标：detail 缺失的旧版上传，学生端打开页面即自动补传 */
 .qc-na { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 8px;
   font-size: 10px; color: #b45309; background: rgba(245, 158, 11, 0.14); vertical-align: 1px; }
+
+/* v172 · 教师端「探究小结」卡片：学生自写的反思，与纯数字摘要并列展示 */
+.qc-reflect { margin-top: 14px; }
+.qc-reflect-t { font-size: 13px; color: var(--text); margin: 0 0 9px; }
+.qc-reflect-card { background: var(--panel-solid); border: 1px solid var(--panel-border);
+  border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.qc-reflect-h { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+.qc-reflect-ts { margin-left: auto; font-size: 10.5px; font-weight: 400; color: var(--muted); }
+.qc-reflect-card p { margin: 4px 0; font-size: 12px; line-height: 1.7; color: var(--text);
+  overflow-wrap: anywhere; word-break: break-word; }
+.qc-reflect-card p b { color: var(--muted); font-weight: 500; }

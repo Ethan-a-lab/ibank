@@ -444,7 +444,7 @@
             <span class="qc-sum-badge" id="qc-badge"></span>
           </summary>
           <div class="qc-body">
-            <div class="qc-lead">系统只自动记录<b>次数与轮次</b>（不问你写了什么）；<b>对话原文只有你自己点「保存这一轮」才会存到本机</b>，随时可删、可导出。云端只收结构化数字，不收提问原文。</div>
+            <div class="qc-lead">系统只自动记录<b>次数与轮次</b>（不问你写了什么）；<b>对话原文只有你自己点「保存这一轮」才会存到本机</b>，随时可删、可导出。<b>你可以另写一段「探究小结」</b>——那是你自己的话，授权后才给老师看；AI 对话原文与质疑理由原文不上传。</div>
 
             <div class="qc-sec">
               <h4>① 过程统计 <span class="qc-tag">自动 · 只记数字</span></h4>
@@ -462,10 +462,27 @@
               <div class="qc-list" id="qc-list"></div>
             </div>
 
+            <!-- v172 探究小结：学生自己写的反思产出，不同于 AI 对话原文；授权后才随统计上传 -->
+            <div class="qc-sec qc-summary-sec" id="qc-summary-sec">
+              <h4 id="qc-summary-h">探究小结 <span class="qc-tag">自写 · 可编辑</span></h4>
+              <div class="qc-sm-lead" id="qc-sm-lead"></div>
+              <div class="qc-sm-form">
+                <label class="qc-sm-row"><span id="qc-sm-goal-l"></span><input type="text" id="qc-sm-goal" maxlength="60" autocomplete="off" /></label>
+                <label class="qc-sm-row"><span id="qc-sm-why-l"></span><select id="qc-sm-why"></select></label>
+                <label class="qc-sm-row"><span id="qc-sm-doubt-l"></span><select id="qc-sm-doubt"></select></label>
+                <label class="qc-sm-row"><span id="qc-sm-takeaway-l"></span><textarea id="qc-sm-takeaway" rows="3" maxlength="200"></textarea></label>
+              </div>
+              <div class="qc-actions">
+                <button type="button" class="sim-btn primary" id="qc-sm-save">保存小结</button>
+                <button type="button" class="sim-btn ghost" id="qc-sm-clear">删除小结</button>
+              </div>
+              <div class="qc-sm-state" id="qc-sm-state"></div>
+            </div>
+
             <div class="qc-sec">
-              <h4>④ 教师可见摘要 <span class="qc-tag">主动授权 · 可撤销</span></h4>
+              <h4 id="qc-share-h">④ 教师可见摘要 <span class="qc-tag">主动授权 · 可撤销</span></h4>
               <div class="qc-share-box">
-                <div class="qc-share-note" id="qc-share-note">默认不上传。授权后只把提问次数、追问 / 改问 / 质疑 / 修正的次数与字数发给教师看板，对话原文与理由原文永远只在本机。</div>
+                <div class="qc-share-note" id="qc-share-note">默认不上传。授权后把提问等次数，连同你写的「探究小结」发给教师看板；AI 对话原文与质疑理由原文永远只在本机。</div>
                 <button type="button" class="sim-btn ghost" id="qc-share">授权上传脱敏摘要</button>
                 <span class="qc-share-state" id="qc-share-state"></span>
               </div>
