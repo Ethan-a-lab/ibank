@@ -3818,3 +3818,63 @@ body.dark:not(.light) .avb-fill { opacity: .9; }
 .qc-reflect-card p { margin: 4px 0; font-size: 12px; line-height: 1.7; color: var(--text);
   overflow-wrap: anywhere; word-break: break-word; }
 .qc-reflect-card p b { color: var(--muted); font-weight: 500; }
+
+/* v173 · 课堂作答（学生端）与教师批阅：过程性多模态评价的「作答—评分—反馈」闭环。
+   隐私：作答正文仅本人与教师可见；教师分数回流 E 维，评语原文不上云。
+   沿用 qa-chain / fold-panel 的面板语言，不引入新色板。 */
+.qaa-panel .qaa-form { display: flex; flex-direction: column; gap: 8px; }
+.qaa-form input, .qaa-form textarea { width: 100%; box-sizing: border-box;
+  background: var(--panel-solid); border: 1px solid var(--panel-border);
+  border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 12.5px; color: var(--text); }
+.qaa-form textarea { resize: vertical; min-height: 92px; line-height: 1.65; }
+.qaa-form input:focus, .qaa-form textarea:focus { outline: none; border-color: var(--accent); }
+.qaa-list { display: flex; flex-direction: column; gap: 9px; }
+.qaa-item { background: var(--panel-solid); border: 1px solid var(--panel-border);
+  border-radius: 10px; padding: 10px 12px; }
+.qaa-item.is-graded { border-left: 3px solid var(--accent); }
+.qaa-h { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-bottom: 6px; }
+.qaa-rev { font-size: 12px; font-weight: 600; color: var(--text); }
+.qaa-time { font-size: 10.5px; color: var(--muted); }
+.qaa-wait { margin-left: auto; font-size: 11px; color: var(--muted); }
+.qaa-score { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--accent); }
+.qaa-score.lv-A { color: var(--accent); }
+.qaa-score.lv-B { color: var(--accent2); }
+.qaa-score.lv-C { color: var(--muted); }
+.qaa-prompt { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 5px; }
+.qaa-body { font-size: 12px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+.qaa-cmt { margin-top: 7px; padding: 7px 9px; border-radius: 7px; background: var(--panel-soft);
+  font-size: 12px; line-height: 1.65; color: var(--text); }
+.qaa-cmt b { color: var(--muted); font-weight: 500; }
+.qaa-revise { margin-top: 7px; background: none; border: 1px solid var(--panel-border);
+  border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; color: var(--muted); cursor: pointer; }
+.qaa-revise:hover { border-color: var(--accent); color: var(--accent); }
+
+.qag-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.qag-kpi { font-size: 12px; color: var(--muted); }
+.qag-kpi b { color: var(--text); font-weight: 600; }
+.qag-item { background: var(--panel-solid); border: 1px solid var(--panel-border);
+  border-radius: 10px; padding: 11px 13px; margin-bottom: 10px; }
+.qag-item.is-graded { border-left: 3px solid var(--accent); }
+.qag-h { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-bottom: 6px; }
+.qag-who { font-size: 13px; font-weight: 600; color: var(--text); }
+.qag-cls, .qag-rev, .qag-time { font-size: 11px; color: var(--muted); }
+.qag-score { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--accent); }
+.qag-score.lv-B { color: var(--accent2); }
+.qag-score.lv-C { color: var(--muted); }
+.qag-wait { margin-left: auto; font-size: 11px; color: var(--muted); }
+.qag-prompt { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 5px; }
+.qag-body { font-size: 12px; line-height: 1.7; color: var(--text); white-space: pre-wrap;
+  overflow-wrap: anywhere; word-break: break-word; }
+.qag-cmt { margin-top: 7px; font-size: 11.5px; color: var(--muted); }
+.qag-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+.qag-form input { background: var(--panel); border: 1px solid var(--panel-border);
+  border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 11.5px; color: var(--text); }
+.qag-score-in { width: 72px; }
+.qag-cmt-in { flex: 1 1 260px; }
+.qag-save { background: var(--accent); color: #fff; border: none; border-radius: 6px;
+  padding: 6px 12px; font: inherit; font-size: 11.5px; cursor: pointer; }
+.qag-save:hover { opacity: .9; }
+@media (max-width: 720px) {
+  .qag-form { flex-direction: column; }
+  .qag-score-in { width: 100%; }
+}

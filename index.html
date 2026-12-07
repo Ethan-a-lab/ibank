@@ -489,6 +489,38 @@
             </div>
           </div>
         </details>
+
+        <!-- 课堂作答 · 批阅反馈（v173 · 专家建议③④）：作答正文仅本人与教师可见，
+             教师评分回流 E 维「情境判断与理由」观测点，detail 只传数字。 -->
+        <details class="qc-panel qaa-panel" id="qa-answer-box" data-i18n-skip>
+          <summary class="qc-sum">
+            <span class="qc-sum-t" id="qa-answer-title">课堂作答 · 批阅反馈</span>
+            <span class="qc-sum-sub" id="qa-answer-head">登录后查看你的作答与批阅</span>
+            <span class="qc-sum-badge" id="qa-badge"></span>
+          </summary>
+          <div class="qc-body">
+            <div class="qc-lead" id="qa-answer-lead"></div>
+            <div class="qc-sec">
+              <h4>① 写一稿 <span class="qc-tag">可修订 · 留痕</span></h4>
+              <div class="qaa-form">
+                <input type="text" id="qa-prompt" maxlength="200" autocomplete="off">
+                <textarea id="qa-body" rows="5" maxlength="8000"></textarea>
+                <div class="qc-actions">
+                  <button type="button" class="sim-btn primary" id="qa-submit">提交作答</button>
+                  <button type="button" class="sim-btn ghost" id="qa-answer-refresh">刷新</button>
+                </div>
+              </div>
+            </div>
+            <div class="qc-sec">
+              <h4>② 我的作答 <span class="qc-tag">仅本人与教师可见</span></h4>
+              <div id="qa-answer-gate" class="forum-gate hidden">
+                <p>作答需要登录：登录后只有你和老师能看到你的回答。</p>
+                <button type="button" id="qa-answer-gate-btn" class="forum-primary">登录后作答</button>
+              </div>
+              <div id="qa-answer-list" class="qaa-list"></div>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -3733,6 +3765,20 @@ body.dark #p-game .mode-panel{
         <div class="fp-body" id="qc-board-body" data-i18n-skip><div class="um-empty">加载中…</div></div>
       </details>
 
+      <!-- 课堂作答 · 教师批阅（v173）：作答正文仅本人与教师可见；教师给分与评语，
+           分数由学生端回流 E 维，评语原文不进统计。 -->
+      <details class="fold-panel" id="qa-grade-fold">
+        <summary><span class="fp-t">课堂作答 · 教师批阅</span></summary>
+        <div class="fp-body" id="qa-grade-body" data-i18n-skip>
+          <div class="qag-tools">
+            <div id="qa-grade-kpi" class="qag-kpi"></div>
+            <select id="qa-grade-class" class="ss-select" aria-label="按班级筛选作答"></select>
+            <button type="button" id="qa-grade-refresh" class="copy-sql-btn">刷新</button>
+          </div>
+          <div class="um-empty">加载中…</div>
+        </div>
+      </details>
+
       <div class="admin-kpi-row" id="ev-kpi-row">
         <div class="admin-kpi"><div class="k">覆盖学生</div><div class="v">0</div><div class="sub">有学习行为记录</div></div>
         <div class="admin-kpi"><div class="k">AI 问答</div><div class="v">0</div><div class="sub">课程相关问答次数</div></div>
@@ -3914,6 +3960,9 @@ body.dark #p-game .mode-panel{
   <script src="static/qa-chain.js"></script>
   <!-- 主题讨论伦理量规（专家建议③ · E 维 · v142）：依赖 app-forum 的 state -->
   <script src="static/forum-rubric.js"></script>
+  <!-- 课堂作答 · 学生端与教师批阅（v173 · 专家建议③④）：依赖 __ibankCloud 与 qa_answers 表 -->
+  <script src="static/qa-answer.js"></script>
+  <script src="static/qa-grade.js"></script>
 
   <!-- 案例库通用决策记录卡（v161 两段式 → v162 三段式 · E 维 e.case）：为东财转3 之外的 19 个案例
        各渲染一张「关键数速填 + 情境决策」卡，提交上报 type=case_decision，

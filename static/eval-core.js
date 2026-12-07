@@ -341,6 +341,18 @@
       });
       Out.ev['e.case'] = cbs.length + ' 次情境决策提交';
     }
+    /* v173：课堂作答的教师批阅分（answer_scored）挂靠本观测点，教师分优先于理由长度分。
+       detail 只有 {score, n} 两个数字（学生端 reportScore 上报，评语原文不进事件）；
+       无教师评分时 cbs 口径完全不变，历史数据不受影响。 */
+    var asc = evs.filter(function (e) { return e && e.type === 'answer_scored'; });
+    if (asc.length) {
+      var ad = detOf(asc[asc.length - 1]);
+      var av = Number(ad.score);
+      if (isFinite(av) && av >= 0 && av <= 100) {
+        cv = av;
+        Out.ev['e.case'] = '教师批阅 ' + (Number(ad.n) || 1) + ' 稿 · 教师分优先';
+      }
+    }
     Out.val['e.case'] = cv;
 
     /* 主题讨论 · 伦理量规（v142）：由 forum-rubric.js 在本机现算并写入 ibank_forum_etalk。

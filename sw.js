@@ -15,7 +15,7 @@
  * 注意：Service Worker 只在 https 或 localhost 下生效；双击 file:// 打开时注册会被跳过。
  */
 
-const CACHE_VERSION = 'ibank-v53';   // v168 智能体依据链：qa 模块接入 Function Calling 工具事件（app-core 事件透传 + 依据面板新增计算工具行）
+const CACHE_VERSION = 'ibank-v54';   // v173 课堂作答：学生作答与教师批阅面板（qa-answer.js / qa-grade.js），评分回流 E 维
 const CACHE_NAME = `ibank-shell-${CACHE_VERSION}`;   // v154 误删此行，2026-11-28 20:22 恢复
 
 /* ★总开关：想把 PWA 停掉，只把这个 true 改成 false，然后推送一次。
@@ -54,6 +54,8 @@ const PRECACHE_URLS = [
   './static/eval-core.js',
   './static/eval.css',
   './static/qa-chain.js',
+  './static/qa-answer.js',
+  './static/qa-grade.js',
   './static/forum-rubric.js',
   './static/case-cards.js',
   './static/polish.css',
@@ -66,7 +68,7 @@ const PRECACHE_URLS = [
 ];
 
 // 与 HTML 结构强耦合、必须跟随线上最新的资源（后缀匹配，兼容 /ibank/ 子路径与将来换域名）
-const NETWORK_FIRST_ASSET = /\/static\/(app\.css|app-core\.js|app-auth\.js|i18n\.css|i18n\.js|i18n-dict\.js|undercover\.css|undercover\.js|timeline\.css|timeline\.js|bond-core\.js|bond\.css|eval-core\.js|eval\.css|qa-chain\.js|forum-rubric\.js|case-cards\.js|polish\.css|polish\.js)$/;
+const NETWORK_FIRST_ASSET = /\/static\/(app\.css|app-core\.js|app-auth\.js|i18n\.css|i18n\.js|i18n-dict\.js|undercover\.css|undercover\.js|timeline\.css|timeline\.js|bond-core\.js|bond\.css|eval-core\.js|eval\.css|qa-chain\.js|qa-answer\.js|qa-grade\.js|forum-rubric\.js|case-cards\.js|polish\.css|polish\.js)$/;
 
 /* 只缓存"应用外壳"类资源。白名单之外一律放行，不进缓存。
  *
