@@ -5,8 +5,9 @@
 -- 环境：ibank-d5gq5pejl54eb2748（ap-shanghai）
 --
 -- 设计要点（改之前请先读完）：
--- 1. 一条记录 = 一名学生对一道题的一次作答 + 教师的一次批阅。
---    学生可反复提交（保留历史，rev 递增），教师只对最新一条评分。
+-- 1. 一条记录 = 一名学生对一道题的一次作答稿 + 教师对该稿的一次批阅。
+--    学生可反复修订（v174 起：每次修订 INSERT 新行、旧稿原样保留，rev 由
+--    trg_qa_answers_rev 自动编排为同题 max+1），教师只对最新一条评分。
 -- 2. 隐私铁律：作答正文只有作者本人和教师可读（RLS select 限定），
 --    同学之间互不可见 —— 这一点与讨论区 forum_posts 的公开口径不同。
 -- 3. 写权限分离：学生只能插入/修改自己的正文，不能写 score/comment；
@@ -147,10 +148,36 @@ create policy qa_answers_update on public.qa_answers
   using (uid = public.uc_uid() or public.uc_is_teacher())
   with check (uid = public.uc_uid() or public.uc_is_teacher());
 
+-- ---------- 多稿留痕：自动编排稿号（v174） ----------
+-- 每次 INSERT 时把 rev 设为同一 uid+prompt 的 max(rev)+1，
+-- 服务端权威，前端漏传/传错也不重号。修订走 INSERT 新行，旧稿自然留痕。
+create or replace function public.qa_answers_rev_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  select coalesce(max(rev), 0) + 1
+    into new.rev
+    from public.qa_answers
+   where uid = new.uid
+     and prompt = new.prompt;
+  return new;
+end;
+$$;
+
+grant execute on function public.qa_answers_rev_guard() to authenticated;
+
+drop trigger if exists trg_qa_answers_rev on public.qa_answers;
+create trigger trg_qa_answers_rev
+  before insert on public.qa_answers
+  for each row execute function public.qa_answers_rev_guard();
+
 -- ============================================================
 -- 自检（跑完上面整段后，单独选中下面几行逐条执行）
 -- ============================================================
 -- select relname, relrowsecurity from pg_class where relname = 'qa_answers';   -- 应为 t
 -- select policyname, cmd from pg_policies where tablename = 'qa_answers' order by cmd;  -- 应有 3 条
--- select tgname from pg_trigger where tgrelid = 'public.qa_answers'::regclass and not tgisinternal;  -- 应有 1 条 trg_qa_answers_guard
+-- select tgname from pg_trigger where tgrelid = 'public.qa_answers'::regclass and not tgisinternal;  -- 应有 2 条：trg_qa_answers_guard / trg_qa_answers_rev
 -- select count(*) from public.qa_answers;   -- 建表后应为 0

@@ -15,7 +15,7 @@
  * 注意：Service Worker 只在 https 或 localhost 下生效；双击 file:// 打开时注册会被跳过。
  */
 
-const CACHE_VERSION = 'ibank-v54';   // v173 课堂作答：学生作答与教师批阅面板（qa-answer.js / qa-grade.js），评分回流 E 维
+const CACHE_VERSION = 'ibank-v55';   // v174 多稿留痕：修订改为 INSERT 新稿（旧稿保留），教师端可逐稿回看；评分回流 E 维不变
 const CACHE_NAME = `ibank-shell-${CACHE_VERSION}`;   // v154 误删此行，2026-11-28 20:22 恢复
 
 /* ★总开关：想把 PWA 停掉，只把这个 true 改成 false，然后推送一次。
@@ -39,7 +39,7 @@ const PRECACHE_URLS = [
   './ibank-game.html',
   './uc.html',
   './manifest.webmanifest',
-  './static/app.css?v=156',
+  './static/app.css?v=168',
   './static/app-core.js',
   './static/app-auth.js',
   './static/i18n.css?v=167',

@@ -3848,6 +3848,19 @@ body.dark:not(.light) .avb-fill { opacity: .9; }
 .qaa-revise { margin-top: 7px; background: none; border: 1px solid var(--panel-border);
   border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; color: var(--muted); cursor: pointer; }
 .qaa-revise:hover { border-color: var(--accent); color: var(--accent); }
+/* v174 多稿留痕：学生端历史稿折叠区 */
+.qaa-history { margin-top: 9px; border-top: 1px dashed var(--panel-border); padding-top: 7px; }
+.qaa-history summary { cursor: pointer; font-size: 11px; color: var(--muted); list-style: none; }
+.qaa-history summary::-webkit-details-marker { display: none; }
+.qaa-history summary::before { content: '▸ '; color: var(--accent); }
+.qaa-history[open] summary::before { content: '▾ '; }
+.qaa-history summary:hover { color: var(--accent); }
+.qaa-hist-row { position: relative; margin-top: 8px; padding: 7px 9px 7px 11px; border-left: 2px solid var(--panel-border);
+  background: var(--panel-soft); border-radius: 0 7px 7px 0; }
+.qaa-hist-rev { font-size: 11px; font-weight: 600; color: var(--text); }
+.qaa-hist-time { font-size: 10px; color: var(--muted); margin-left: 8px; }
+.qaa-hist-score { float: right; font-size: 11px; font-weight: 700; color: var(--accent2); }
+.qaa-hist-body { margin-top: 4px; font-size: 11px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
 
 .qag-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .qag-kpi { font-size: 12px; color: var(--muted); }
@@ -3874,6 +3887,20 @@ body.dark:not(.light) .avb-fill { opacity: .9; }
 .qag-save { background: var(--accent); color: #fff; border: none; border-radius: 6px;
   padding: 6px 12px; font: inherit; font-size: 11.5px; cursor: pointer; }
 .qag-save:hover { opacity: .9; }
+/* v174 多稿留痕：教师端历史稿折叠区（过程演进可逐稿回看） */
+.qag-history { margin-top: 10px; border-top: 1px dashed var(--panel-border); padding-top: 8px; }
+.qag-history summary { cursor: pointer; font-size: 11px; color: var(--muted); list-style: none; }
+.qag-history summary::-webkit-details-marker { display: none; }
+.qag-history summary::before { content: '▸ '; color: var(--accent); }
+.qag-history[open] summary::before { content: '▾ '; }
+.qag-history summary:hover { color: var(--accent); }
+.qag-hist-row { position: relative; margin-top: 8px; padding: 7px 9px 7px 11px; border-left: 2px solid var(--panel-border);
+  background: var(--panel-soft); border-radius: 0 7px 7px 0; }
+.qag-hist-rev { font-size: 11px; font-weight: 600; color: var(--text); }
+.qag-hist-time { font-size: 10px; color: var(--muted); margin-left: 8px; }
+.qag-hist-score { float: right; font-size: 11px; font-weight: 700; color: var(--accent2); }
+.qag-hist-body { margin-top: 4px; font-size: 11px; line-height: 1.6; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.qag-hist-cmt { margin-top: 4px; font-size: 10.5px; color: var(--muted); }
 @media (max-width: 720px) {
   .qag-form { flex-direction: column; }
   .qag-score-in { width: 100%; }

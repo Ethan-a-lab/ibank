@@ -14,7 +14,7 @@
   var root = document.getElementById('qa-grade-fold');
   if (!root) return;
 
-  var state = { uid: '', rows: [], busy: false, scope: '' };
+  var state = { uid: '', rows: [], all: [], busy: false, scope: '' };
 
   function q(id) { return document.getElementById(id); }
   function esc(s) {
@@ -51,7 +51,8 @@
     try {
       var r = await d.from('qa_answers').select('*').order('updated_at', { ascending: false }).limit(2000);
       var all = (r && r.data) || [];
-      // 同一 prompt + uid 只留最新一稿（数组已按时间倒序）
+      state.all = all; // 全量留档：用于展开同一uid+prompt的历史稿，教师可见演进过程
+      // 同一 prompt + uid 只留最新一稿用于批阅（数组已按时间倒序）
       var seen = {}, out = [];
       all.forEach(function (x) {
         if (!x || !x.uid) return;
@@ -101,13 +102,34 @@
       return;
     }
 
+    // 同一 uid+prompt 的全部稿，按 rev 倒序（最新在前），供教师看过程演进
+    function historyOf(r) {
+      return state.all.filter(function (x) {
+        return x && x.uid === r.uid && String(x.prompt || x.id) === String(r.prompt || r.id);
+      }).sort(function (a, b) { return (Number(b.rev) || 1) - (Number(a.rev) || 1); });
+    }
+
     box.innerHTML = rows.map(function (r) {
       var graded = typeof r.score === 'number';
       var lv = graded ? (r.score >= 80 ? 'A' : r.score >= 60 ? 'B' : 'C') : '';
+      var hist = historyOf(r).slice(1); // 除最新稿外的历史稿
+      var histHtml = hist.length
+        ? '<details class="qag-history"><summary>历史稿 ' + hist.length + ' 篇（过程留痕，点开逐稿回看）</summary>'
+          + hist.map(function (h) {
+              var hg = typeof h.score === 'number';
+              return '<div class="qag-hist-row">'
+                + '<span class="qag-hist-rev">第 ' + (Number(h.rev) || 1) + ' 稿</span>'
+                + '<span class="qag-hist-time">' + esc(fmt(h.updated_at)) + '</span>'
+                + (hg ? '<span class="qag-hist-score">' + esc(h.score) + ' 分</span>' : '')
+                + '<div class="qag-hist-body">' + esc((h.body || '').replace(/\s+/g, ' ').slice(0, 300)) + ((h.body || '').length > 300 ? '…' : '') + '</div>'
+                + (hg ? '<div class="qag-hist-cmt">批阅：' + esc(h.comment || '（未写评语）') + '</div>' : '')
+                + '</div>';
+            }).join('') + '</details>'
+        : '';
       return '<article class="qag-item' + (graded ? ' is-graded' : '') + '" data-qag-id="' + esc(r.id) + '">'
         + '<div class="qag-h"><span class="qag-who">' + esc(r.author_name || '同学') + '</span>'
         + '<span class="qag-cls">' + esc(r.class_name || '未选班级') + '</span>'
-        + '<span class="qag-rev">第 ' + (Number(r.rev) || 1) + ' 稿</span>'
+        + '<span class="qag-rev">第 ' + (Number(r.rev) || 1) + ' 稿 · 最新</span>'
         + '<span class="qag-time">' + esc(fmt(r.updated_at)) + '</span>'
         + (graded ? '<span class="qag-score lv-' + lv + '">' + esc(r.score) + '</span>' : '<span class="qag-wait">待批阅</span>')
         + '</div>'
@@ -118,7 +140,9 @@
         + '<input type="number" min="0" max="100" class="qag-score-in" data-qag-score="' + esc(r.id) + '" value="' + (graded ? esc(r.score) : '') + '" placeholder="0–100" aria-label="分数">'
         + '<input type="text" maxlength="1000" class="qag-cmt-in" data-qag-cmt="' + esc(r.id) + '" value="' + esc(r.comment || '') + '" placeholder="评语（选填，最多 1000 字）">'
         + '<button type="button" class="qag-save" data-qag-save="' + esc(r.id) + '">保存批阅</button>'
-        + '</div></article>';
+        + '</div>'
+        + histHtml
+        + '</article>';
     }).join('');
   }
 
@@ -163,6 +187,7 @@
 
   window.__ibankQaGrade = {
     rows: function () { return state.rows.slice(); },
+    all: function () { return state.all.slice(); },
     reload: load,
     save: save,
     isTeacher: isTeacher

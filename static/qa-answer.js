@@ -107,7 +107,30 @@
     if (typeof window.__ibankAvRefresh === 'function') { try { window.__ibankAvRefresh(); } catch (e) {} }
   }
 
-  /* ---------- 提交 / 修订 ---------- */
+  /* ---------- 稿号兜底：服务端触发器为准，前端先算好 max+1 ----------
+     v173 的 revise() 原用 UPDATE 覆盖正文，旧稿丢失；v174 起一律 INSERT 新行，
+     旧稿原样保留。rev 由 db/qa_answers_rev.sql 的 BEFORE INSERT 触发器权威编排；
+     若云端还没跑该脚本，前端这个 nextRev 也能保证同题稿号递增，不会全是 1。 */
+  function nextRev(prompt) {
+    var max = 0;
+    state.rows.forEach(function (r) {
+      if (String(r.prompt || '') === String(prompt || '')) {
+        var n = Number(r.rev) || 1;
+        if (n > max) max = n;
+      }
+    });
+    return max + 1;
+  }
+
+  function authorFields() {
+    return {
+      uid: state.uid,
+      author_name: (state.prof && state.prof.name) || ('同学' + String(state.uid).slice(-4)),
+      class_name: (state.prof && state.prof.class_name) || ''
+    };
+  }
+
+  /* ---------- 提交 / 修订：都走 INSERT，留全每一稿 ---------- */
   async function submit() {
     if (!state.uid) { askLogin(); return; }
     var d = db();
@@ -121,14 +144,11 @@
     state.busy = true;
     if (btn) { btn.disabled = true; btn.textContent = L('提交中…', 'Submitting…'); }
     try {
-      var r = await d.from('qa_answers').insert({
-        uid: state.uid,
-        author_name: (state.prof && state.prof.name) || ('同学' + String(state.uid).slice(-4)),
-        class_name: (state.prof && state.prof.class_name) || '',
-        prompt: prompt,
-        body: body,
-        rev: 1
-      });
+      var payload = authorFields();
+      payload.prompt = prompt;
+      payload.body = body;
+      payload.rev = nextRev(prompt);
+      var r = await d.from('qa_answers').insert(payload);
       if (r && r.error) throw r.error;
       if (bi) bi.value = '';
       toast(L('作答已提交', 'Answer submitted'));
@@ -145,21 +165,40 @@
     if (!state.uid) { askLogin(); return; }
     var d = db();
     if (!d) return;
-    var txt = window.prompt(L('修改你的作答（同一题的新一稿，旧稿保留）', 'Revise your answer (a new version; the old one is kept)'), body);
+    var txt = window.prompt(L('写下这一题的新一稿（旧稿原样保留，可逐稿回看）', 'Write a new version (old versions are kept and can be reviewed)'), body);
     if (txt == null) return;
     txt = String(txt).trim().slice(0, 8000);
     if (txt.length < 10) { toast(L('作答至少写 10 个字', 'Write at least 10 characters')); return; }
+    if (state.busy) return;
+    state.busy = true;
     try {
-      var r = await d.from('qa_answers').update({ body: txt, rev: (Number(rev) || 1) + 1 }).eq('id', id);
+      var payload = authorFields();
+      payload.prompt = prompt;
+      payload.body = txt;
+      payload.rev = nextRev(prompt);
+      var r = await d.from('qa_answers').insert(payload);
       if (r && r.error) throw r.error;
-      toast(L('新一稿已保存', 'New version saved'));
+      toast(L('新一稿已保存，旧稿已留痕', 'New version saved; previous versions kept'));
       await load();
     } catch (e) {
-      toast(L('修订失败：已批阅的作答不能改，请就同一题重新提交一稿', 'Cannot edit a graded answer — submit a new version instead'));
-    }
+      toast(L('修订失败：' + ((e && e.message) || '请稍后再试'), 'Could not save: ' + ((e && e.message) || 'try again')));
+    } finally { state.busy = false; }
   }
 
-  /* ---------- 渲染 ---------- */
+  /* ---------- 渲染：按题目分组，每组的稿按 rev 倒序，最新稿为主卡 + 历史稿可展开 ---------- */
+  function groupByPrompt() {
+    var map = {}, order = [];
+    state.rows.forEach(function (r) {
+      var k = String(r.prompt || r.id);
+      if (!map[k]) { map[k] = []; order.push(k); }
+      map[k].push(r);
+    });
+    order.forEach(function (k) {
+      map[k].sort(function (a, b) { return (Number(b.rev) || 1) - (Number(a.rev) || 1); });
+    });
+    return order.map(function (k) { return map[k]; });
+  }
+
   function render() {
     var box = q('qa-answer-list');
     if (!box) return;
@@ -173,23 +212,39 @@
       return;
     }
     if (gate) gate.classList.add('hidden');
+    var groups = groupByPrompt();
     if (head) head.textContent = state.rows.length
-      ? L('共 ' + state.rows.length + ' 稿 · 已批阅 ' + state.rows.filter(function (r) { return typeof r.score === 'number'; }).length + ' 稿',
-        state.rows.length + ' versions · ' + state.rows.filter(function (r) { return typeof r.score === 'number'; }).length + ' graded')
+      ? L('共 ' + state.rows.length + ' 稿 · ' + groups.length + ' 题 · 已批阅 ' + state.rows.filter(function (r) { return typeof r.score === 'number'; }).length + ' 稿',
+        state.rows.length + ' versions · ' + groups.length + ' questions · ' + state.rows.filter(function (r) { return typeof r.score === 'number'; }).length + ' graded')
       : L('还没有作答。写下第一稿吧。', 'No answers yet. Write your first one.');
 
-    box.innerHTML = state.rows.map(function (r) {
+    box.innerHTML = groups.map(function (grp) {
+      var r = grp[0]; // 最新稿
       var graded = typeof r.score === 'number';
       var lv = graded ? (r.score >= 80 ? 'A' : r.score >= 60 ? 'B' : 'C') : '';
+      var history = grp.slice(1);
+      var histHtml = history.length
+        ? '<details class="qaa-history"><summary>' + L('历史稿 ' + history.length + ' 篇（点开逐稿回看）', history.length + ' previous versions (click to review)') + '</summary>'
+          + history.map(function (h) {
+              var hg = typeof h.score === 'number';
+              return '<div class="qaa-hist-row">'
+                + '<span class="qaa-hist-rev">' + L('第 ' + (Number(h.rev) || 1) + ' 稿', 'v' + (Number(h.rev) || 1)) + '</span>'
+                + '<span class="qaa-hist-time">' + esc(fmt(h.updated_at)) + '</span>'
+                + (hg ? '<span class="qaa-hist-score">' + esc(h.score) + '</span>' : '')
+                + '<div class="qaa-hist-body">' + esc((h.body || '').replace(/\s+/g, ' ').slice(0, 240)) + ((h.body || '').length > 240 ? '…' : '') + '</div>'
+                + '</div>';
+            }).join('') + '</details>'
+        : '';
       return '<article class="qaa-item' + (graded ? ' is-graded' : '') + '" data-qaa-id="' + esc(r.id) + '">'
-        + '<div class="qaa-h"><span class="qaa-rev">' + L('第 ' + (Number(r.rev) || 1) + ' 稿', 'v' + (Number(r.rev) || 1)) + '</span>'
+        + '<div class="qaa-h"><span class="qaa-rev">' + L('第 ' + (Number(r.rev) || 1) + ' 稿 · 最新', 'v' + (Number(r.rev) || 1) + ' · latest') + '</span>'
         + '<span class="qaa-time">' + esc(fmt(r.updated_at)) + '</span>'
         + (graded ? '<span class="qaa-score lv-' + lv + '">' + esc(r.score) + '</span>' : '<span class="qaa-wait">' + L('待批阅', 'Pending') + '</span>')
         + '</div>'
         + '<div class="qaa-prompt">' + esc(r.prompt || '') + '</div>'
         + '<div class="qaa-body">' + esc((r.body || '').replace(/\s+/g, ' ').slice(0, 240)) + ((r.body || '').length > 240 ? '…' : '') + '</div>'
         + (graded ? '<div class="qaa-cmt"><b>' + L('教师评语', 'Teacher feedback') + '</b>：' + esc(r.comment || L('（未写评语）', '(no comment)')) + '</div>' : '')
-        + (graded ? '' : '<button type="button" class="qaa-revise" data-qaa-revise="' + esc(r.id) + '">' + L('修订这一稿', 'Revise') + '</button>')
+        + '<button type="button" class="qaa-revise" data-qaa-revise="' + esc(r.id) + '">' + L('再写一稿（旧稿留痕）', 'Write another version (old versions kept)') + '</button>'
+        + histHtml
         + '</article>';
     }).join('');
     applyLabels();
@@ -200,8 +255,8 @@
     if (t) t.textContent = L('课堂作答 · 批阅反馈', 'Class answers · feedback');
     var lead = q('qa-answer-lead');
     if (lead) lead.innerHTML = L(
-      '写下你的判断与依据，可反复修订留痕；<b>作答只有你和老师能看到</b>，同学之间互不可见。教师批阅后，分数计入 E 维「情境判断与理由」观测点，评语原文不上云。',
-      'Write your judgment and reasoning; you can revise and keep every version. <b>Only you and your teacher can see it</b> — classmates cannot. Once graded, the score feeds the E-dimension observation point; the written feedback is never uploaded.');
+      '写下你的判断与依据，每次「再写一稿」都会保留旧稿、可逐稿回看；<b>作答只有你和老师能看到</b>，同学之间互不可见。教师批阅后，分数计入 E 维「情境判断与理由」观测点，评语原文不上云。',
+      'Write your judgment and reasoning; each new version keeps the old ones for review. <b>Only you and your teacher can see it</b> — classmates cannot. Once graded, the score feeds the E-dimension observation point; the written feedback is never uploaded.');
     var pm = q('qa-prompt'); if (pm) pm.placeholder = L('题目 / 任务，例如：比亚迪 2011 年 IPO 定价为何低于估值区间？', 'Question or task, e.g. why was BYD\'s 2011 IPO priced below the valuation range?');
     var bm = q('qa-body'); if (bm) bm.placeholder = L('写下你的判断、依据与推理过程（至少 10 字）…', 'Write your judgment, evidence and reasoning (at least 10 characters)…');
     var sb = q('qa-submit'); if (sb && !state.busy) sb.textContent = L('提交作答', 'Submit answer');
@@ -211,7 +266,7 @@
   }
   function boxLabels() {
     var items = document.querySelectorAll('.qaa-revise');
-    for (var i = 0; i < items.length; i++) items[i].textContent = L('修订这一稿', 'Revise');
+    for (var i = 0; i < items.length; i++) items[i].textContent = L('再写一稿（旧稿留痕）', 'Write another version (old versions kept)');
     var waits = document.querySelectorAll('.qaa-wait');
     for (var j = 0; j < waits.length; j++) waits[j].textContent = L('待批阅', 'Pending');
     var cmts = document.querySelectorAll('.qaa-cmt b');
@@ -241,6 +296,7 @@
   /* 只读调试接口：供冒烟验证核对取数与回流，不改动任何数据 */
   window.__ibankQaAnswer = {
     rows: function () { return state.rows.slice(); },
+    groups: groupByPrompt,
     reportScore: reportScore,
     reload: load,
     identity: function () { return { uid: state.uid, prof: state.prof }; }
