@@ -281,9 +281,10 @@
     if (lead) lead.innerHTML = L(
       '系统只自动记录<b>次数与轮次</b>（不问你写了什么）；<b>对话原文只有你自己点「保存这一轮」才会存到本机</b>，随时可删、可导出。<b>你可以另写一段「探究小结」</b>——那是你自己的话，授权后才给老师看；AI 对话原文与质疑理由原文不上传。',
       'The system logs <b>counts and turns only</b> (not what you wrote); <b>the transcript is saved to this device only when you tap “Save this conversation”</b>, and can be deleted or exported any time. <b>You can also write a reflection in your own words</b> — shared only if you consent; the AI transcript and your challenge reasons are never uploaded.');
-    var st = q('qc-save'), ex = q('qc-export'), cl = q('qc-clear');
+    var st = q('qc-save'), ex = q('qc-export'), cl = q('qc-clear'), exw = q('qc-export-word');
     if (st) st.textContent = L('保存这一轮对话', 'Save this conversation');
     if (ex) ex.textContent = L('导出成果链', 'Export chain');
+    if (exw) exw.textContent = L('导出智能体报告（Word）', 'Export agent report (Word)');
     if (cl) cl.textContent = L('清空', 'Clear');
     var tt = root.querySelector('.qc-sum-t');
     if (tt) tt.textContent = L('探究成果链', 'Inquiry chain');
@@ -400,9 +401,203 @@
     return true;
   };
 
+  /* ---------- v176：导出「智能体出具」的 Word 成果报告 ----------
+     不是把日志换个后缀，而是让报告本身「一眼就是智能体出的」：
+     品牌抬头 + 报告编号 + 生成引擎署名 + 学伴观察 + 过程链 + 工具调用清单
+     + 对话链 + 质疑修正 + 自写小结 + E 维证据 + 签章。
+     全部数据来自本机真实记录（stats/items/reviews/summary/tool_used），
+     不编造 AI 对话、不把原文传上云；失败静默降级。 */
+  function toolNames() {
+    var out = [], seen = {};
+    toolEvents().forEach(function (e) {
+      var d = parseDetail(e), nm = d.cn || d.name || '';
+      if (nm && !seen[nm]) { seen[nm] = 1; out.push(nm); }
+    });
+    return out;
+  }
+  function eCaseEvidence() {
+    try {
+      if (typeof window.__ibankEvalCompute !== 'function') return '';
+      var r = window.__ibankEvalCompute({ evs: ls(EVKEY, []) });
+      return (r && r.ev && r.ev['e.case']) ? String(r.ev['e.case']) : '';
+    } catch (e) { return ''; }
+  }
+  function reportSerial(ts) {
+    var d = new Date(ts);
+    var stamp = String(d.getFullYear()) + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+    var rnd = ('0000' + Math.floor(Math.random() * 65536).toString(16).toUpperCase()).slice(-4);
+    return 'IB-AGENT-' + stamp + '-' + rnd;
+  }
+  var TOOL_DESC = {
+    '市盈率定价': '按净利润、市盈率与股本测算发行价参考值',
+    '转股价值': '面值 ÷ 转股价 × 正股价',
+    '配股价': '配股除权价测算',
+    '发行价': '发行价测算',
+    'calculate_issue_price': '市盈率定价工具',
+    'calculate_conversion_value': '转股价值工具',
+    'calculate_rights_price': '配股价工具'
+  };
+  function buildReportHtml() {
+    var now = Date.now(), s = stats(), arr = items(), rvs = reviews(), sm = summary();
+    var chN = rvs.filter(function (r) { return r.type === 'challenge'; }).length;
+    var fxN = rvs.filter(function (r) { return r.type === 'revise'; }).length;
+    var tnames = toolNames(), ec = eCaseEvidence(), serial = reportSerial(now);
+    var h = [];
+    var FONT = 'Microsoft YaHei, SimSun, Arial, sans-serif';
+    function cell(txt, opt) {
+      return '<td style="border:1px solid #c9d6e5;padding:7px 10px;font-size:10pt;'
+        + (opt || '') + '">' + txt + '</td>';
+    }
+    h.push('<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">');
+    h.push('<head><meta charset="utf-8"><title>iBank 智能学伴 · 探究成果报告</title></head>');
+    h.push('<body style="font-family:' + FONT + ';color:#1f2937;line-height:1.6;">');
+
+    /* 抬头：一眼看出是智能体出具 */
+    h.push('<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">');
+    h.push('<tr><td style="background:#1d4e89;color:#ffffff;padding:18px 20px;">');
+    h.push('<div style="font-size:11pt;letter-spacing:2px;color:#bcd7f5;">iBANK · FINANCE INTELLIGENT AGENT</div>');
+    h.push('<div style="font-size:22pt;font-weight:bold;margin:6px 0;">智能学伴 · 探究成果报告</div>');
+    h.push('<div style="font-size:11pt;color:#dce9f8;">AI-GENERATED INQUIRY REPORT · 由智能体依据过程数据自动出具</div>');
+    h.push('</td></tr></table>');
+
+    /* 出具信息 */
+    h.push('<h2 style="font-size:14pt;color:#1d4e89;border-bottom:2px solid #1d4e89;padding-bottom:4px;">一、关于这份报告</h2>');
+    h.push('<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">');
+    h.push('<tr>' + cell('<b>出具者</b>') + cell('iBank 金融学智慧课堂 · 智能学伴（AI Agent）') + '</tr>');
+    h.push('<tr>' + cell('<b>生成引擎</b>') + cell('智谱 GLM（glm-4-flash）· Function Calling 学科工具增强') + '</tr>');
+    h.push('<tr>' + cell('<b>报告编号</b>') + cell(esc(serial)) + '</tr>');
+    h.push('<tr>' + cell('<b>生成时间</b>') + cell(fmt(now)) + '</tr>');
+    h.push('<tr>' + cell('<b>数据来源</b>') + cell('本机过程埋点 + 本人主动保存的对话与小结（<b>原文未上传云端</b>）') + '</tr>');
+    h.push('</table>');
+    h.push('<p style="font-size:9pt;color:#6b7280;">说明：本报告由系统依据本机真实过程数据自动归纳出具，「学伴观察」为依据统计数字生成的描述，不是某次 AI 对话原文。</p>');
+
+    /* 学伴观察：智能体口吻，但只讲真实数字 */
+    h.push('<h2 style="font-size:14pt;color:#1d4e89;border-bottom:2px solid #1d4e89;padding-bottom:4px;">二、学伴观察（依据过程数据自动归纳）</h2>');
+    var obs = '作为你的智能学伴，我根据留在本地的过程记录看到：你一共提问 <b>' + s.n
+      + '</b> 次，分布在 <b>' + s.sessions + '</b> 段会话里';
+    if (s.avgQ) obs += '，平均每次提问 <b>' + s.avgQ + '</b> 字';
+    obs += '。';
+    if (s.follow) obs += ' 其中 <b>' + s.follow + '</b> 次是沿着同一问题追问，说明你在往深处挖。';
+    if (s.revise) obs += ' 有 <b>' + s.revise + '</b> 次你换了说法重新提问，没有照单全收第一个答案。';
+    if (s.regen) obs += ' 你 <b>' + s.regen + '</b> 次要求重新生成，对答案提出了质疑。';
+    if (s.toolN) obs += ' 这些问答里，我自主调用了 <b>' + s.toolN + '</b> 次投行计算工具'
+      + (tnames.length ? '（' + esc(tnames.join('、')) + '）' : '') + '，每一步算式都能在回答的「依据与过程」里回看。';
+    if (chN || fxN) obs += ' 你还留下了 <b>' + chN + '</b> 次质疑、<b>' + fxN + '</b> 次修正的理由——这条链真正经过了你的思考。';
+    if (!s.n) obs += ' 目前还没有提问记录，先去上面问一个问题，我再为你归纳。';
+    h.push('<p style="font-size:11pt;background:#f0f6fc;border-left:4px solid #1d4e89;padding:12px 14px;">' + obs + '</p>');
+
+    /* 过程链表 */
+    h.push('<h2 style="font-size:14pt;color:#1d4e89;border-bottom:2px solid #1d4e89;padding-bottom:4px;">三、探究过程链</h2>');
+    h.push('<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">');
+    h.push('<tr style="background:#dbe9f7;">' + cell('<b>环节</b>') + cell('<b>次数</b>') + cell('<b>含义</b>') + '</tr>');
+    var chain = [
+      ['提问', s.n, '累计提问次数'],
+      ['学习会话', s.sessions, '独立探究片段'],
+      ['追问', s.follow, '沿同一问题深挖'],
+      ['改问重提', s.revise, '调整提问方式'],
+      ['要求重生成', s.regen, '对答案提出质疑'],
+      ['智能体工具调用', s.toolN, '模型自主调用学科工具'],
+      ['质疑', chN, '显式标注不同意'],
+      ['修正', fxN, '显式给出修正理由']
+    ];
+    chain.forEach(function (r) {
+      h.push('<tr>' + cell(esc(r[0])) + cell('<b>' + r[1] + '</b>') + cell(esc(r[2])) + '</tr>');
+    });
+    h.push('</table>');
+
+    /* 工具调用清单 */
+    if (tnames.length) {
+      h.push('<h2 style="font-size:14pt;color:#1d4e89;border-bottom:2px solid #1d4e89;padding-bottom:4px;">四、智能学伴调用的工具</h2>');
+      h.push('<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">');
+      h.push('<tr style="background:#dbe9f7;">' + cell('<b>#</b>') + cell('<b>工具</b>') + cell('<b>作用</b>') + '</tr>');
+      tnames.forEach(function (nm, i) {
+        h.push('<tr>' + cell(String(i + 1)) + cell('<b>' + esc(nm) + '</b>') + cell(esc(TOOL_DESC[nm] || '学科计算工具（本机埋点记录）')) + '</tr>');
+      });
+      h.push('</table>');
+      h.push('<p style="font-size:9pt;color:#6b7280;">注：此处只记工具名称与次数，算式、入参与对话原文不在报告中，也不上云。</p>');
+    }
+
+    /* 对话链 */
+    h.push('<h2 style="font-size:14pt;color:#1d4e89;border-bottom:2px solid #1d4e89;padding-bottom:4px;">五、我的探究对话（本人主动保存）</h2>');
+    if (!arr.length) {
+      h.push('<p style="font-size:11pt;color:#6b7280;">尚未保存对话原文。只有你点「保存这一轮对话」，内容才会存到本机并出现在这里。</p>');
+    } else {
+      arr.forEach(function (it, idx) {
+        h.push('<h3 style="font-size:12pt;color:#374151;margin:12px 0 4px;">#' + (arr.length - idx) + ' ' + esc(it.title || ('第 ' + it.turns + ' 轮探究'))
+          + ' <span style="font-size:9pt;color:#6b7280;font-weight:normal;">' + fmt(it.ts) + '</span></h3>');
+        h.push('<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">');
+        (it.items || []).forEach(function (m) {
+          var who = m.role === 'user' ? '我' : 'AI 学伴';
+          var bg = m.role === 'user' ? '#f6f8fb' : '#eef5ff';
+          h.push('<tr>' + cell('<b>' + esc(who) + '</b>', 'background:' + bg + ';width:90px;')
+            + cell('<div style="white-space:pre-wrap;font-size:10pt;">' + esc(String(m.content || '').trim()) + '</div>') + '</tr>');
+        });
+        h.push('</table>');
+      });
+    }
+
+    /* 质疑与修正 */
+    if (rvs.length) {
+      h.push('<h2 style="font-size:14pt;color:#1d4e89;border-bottom:2px solid #1d4e89;padding-bottom:4px;">六、质疑与修正</h2>');
+      h.push('<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">');
+      h.push('<tr style="background:#dbe9f7;">' + cell('<b>类型</b>') + cell('<b>时间</b>') + cell('<b>我的理由</b>') + '</tr>');
+      rvs.slice().reverse().forEach(function (r) {
+        h.push('<tr>' + cell(esc(r.type === 'revise' ? '修正' : '质疑')) + cell(esc(fmt(r.ts)))
+          + cell('<div style="white-space:pre-wrap;">' + esc(String(r.reason || '').trim()) + '</div>') + '</tr>');
+      });
+      h.push('</table>');
+    }
+
+    /* 自写小结 */
+    if (sm) {
+      h.push('<h2 style="font-size:14pt;color:#1d4e89;border-bottom:2px solid #1d4e89;padding-bottom:4px;">七、我的探究小结（自写，非 AI 原文）</h2>');
+      h.push('<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">');
+      if (sm.goal) h.push('<tr>' + cell('<b>我想弄清</b>') + cell(esc(sm.goal)) + '</tr>');
+      if (sm.why) h.push('<tr>' + cell('<b>为什么改问</b>') + cell(esc(sm.why)) + '</tr>');
+      if (sm.doubt) h.push('<tr>' + cell('<b>质疑了哪类问题</b>') + cell(esc(sm.doubt)) + '</tr>');
+      if (sm.takeaway) h.push('<tr>' + cell('<b>我的结论</b>') + cell('<div style="white-space:pre-wrap;">' + esc(sm.takeaway) + '</div>') + '</tr>');
+      h.push('</table>');
+    }
+
+    /* E 维证据 */
+    if (ec) {
+      h.push('<h2 style="font-size:14pt;color:#1d4e89;border-bottom:2px solid #1d4e89;padding-bottom:4px;">八、评价体系关联（E 维 · 情境判断与理由）</h2>');
+      h.push('<p style="font-size:11pt;background:#f0f6fc;border-left:4px solid #1d4e89;padding:10px 14px;">' + esc(ec) + '</p>');
+      h.push('<p style="font-size:9pt;color:#6b7280;">证据串只含统计数字与工具名称；分数仍来自情境判断或教师批阅，不因工具次数变化。</p>');
+    }
+
+    /* 签章 */
+    h.push('<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:22px;">');
+    h.push('<tr><td style="border-top:2px solid #1d4e89;padding-top:12px;font-size:9pt;color:#6b7280;">');
+    h.push('<div style="font-size:11pt;color:#1d4e89;font-weight:bold;">iBank 智能学伴 · 自动出具</div>');
+    h.push('<div>报告编号：' + esc(serial) + '　｜　生成时间：' + fmt(now) + '</div>');
+    h.push('<div>本报告在本机浏览器生成；AI 对话原文、质疑理由与评语原文均未上传云端。仅在你主动授权后，教师可见过程数字与你自写的小结。</div>');
+    h.push('</td></tr></table>');
+    h.push('</body></html>');
+    return { html: h.join('\n'), serial: serial };
+  }
+  function exportWord() {
+    var s = stats(), arr = items(), rvs = reviews(), sm = summary();
+    if (!s.n && !arr.length && !rvs.length && !sm) {
+      toast(L('还没有可出具的内容，先问一个问题或保存一轮对话', 'Nothing to report yet — ask a question or save a conversation first'));
+      return false;
+    }
+    try {
+      var rep = buildReportHtml();
+      var blob = new Blob(['\ufeff' + rep.html], { type: 'application/msword;charset=utf-8' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'iBank-智能学伴探究报告-' + rep.serial + '.doc';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+      toast(L('智能学伴报告已生成（Word，仅本机）', 'Agent report generated (Word, on this device)'));
+      return true;
+    } catch (e) { toast(L('导出失败：', 'Export failed: ') + (e && e.message ? e.message : '未知错误')); return false; }
+  }
+
   function bind() {
-    var save = q('qc-save'), exp = q('qc-export'), clear = q('qc-clear'), share = q('qc-share');
+    var save = q('qc-save'), exp = q('qc-export'), expw = q('qc-export-word'), clear = q('qc-clear'), share = q('qc-share');
     if (share) share.addEventListener('click', window.__ibankQaShare);
+    if (expw) expw.addEventListener('click', exportWord);
     var smSave = q('qc-sm-save'), smClear = q('qc-sm-clear');
     if (smSave) smSave.addEventListener('click', saveSummaryFromForm);
     if (smClear) smClear.addEventListener('click', clearSummary);
@@ -486,6 +681,8 @@
     count: function () { return items().length; },
     /* v172：供验收与调试的只读/受控接口；save 签名与界面按钮同口径 */
     summary: summary, summaryWire: summaryWire,
-    saveSummary: saveSummaryFromForm, clearSummary: clearSummary
+    saveSummary: saveSummaryFromForm, clearSummary: clearSummary,
+    /* v176：智能体 Word 报告（只读产物 + 受控触发，供验收断言） */
+    buildReportHtml: buildReportHtml, exportWord: exportWord, toolNames: toolNames
   };
 })();

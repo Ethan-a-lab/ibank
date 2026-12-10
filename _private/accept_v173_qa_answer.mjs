@@ -51,7 +51,7 @@ log(evalc.includes("e.type === 'answer_scored'"), 'eval-core 接入 answer_score
 log(evalc.indexOf("'answer_scored'") > evalc.indexOf('cbs.forEach'), '教师分在理由长度分之后覆盖（教师分优先）');
 log(auth.includes('answer_scored: 1'), '教师端五维事件白名单纳入 answer_scored');
 log(css.includes('.qaa-item') && css.includes('.qag-item'), '学生与教师样式齐全');
-log(sw.includes("CACHE_VERSION = 'ibank-v56'") && sw.includes('qa-answer\\.js') && sw.includes('qa-grade\\.js'), 'SW 升 v56 且两脚本进预缓存');
+log(sw.includes("CACHE_VERSION = 'ibank-v57'") && sw.includes('qa-answer\\.js') && sw.includes('qa-grade\\.js'), 'SW 升 v57 且两脚本进预缓存');
 
 /* ---------- [0b] v174 多稿留痕 ---------- */
 section('[0b] 多稿留痕（v174）');
@@ -78,9 +78,25 @@ log(chain.includes('function toolEvents') && chain.includes('s.toolN = toolEvent
 log(chain.includes("L('工具调用'") && chain.includes('tools: s.toolN'), '成果链统计卡与授权摘要都含工具次数');
 log(auth.includes("tools: num('tools')") && auth.includes("'sessions', 'tools'"), '教师端摘要新增工具调用列');
 log(/name:\s*ev\.name \|\| '', cn:\s*ev\.cn/.test(core), '埋点 detail 只含工具名（不含算式/对话原文）');
-log(html.includes('app-core.js?v=175') && html.includes('app-auth.js?v=175') && html.includes('eval-core.js?v=175') && html.includes('qa-chain.js?v=175'), '四核心脚本带 ?v=175 破缓存');
-log(sw.includes('app-core.js?v=175') && sw.includes('qa-chain.js?v=175'), 'SW 预缓存对齐 ?v=175');
+log(/app-core\.js\?v=\d+/.test(html) && /app-auth\.js\?v=\d+/.test(html) && /eval-core\.js\?v=\d+/.test(html) && /qa-chain\.js\?v=\d+/.test(html), '四核心脚本带 ?v= 破缓存（版本兼容）');
+log(/app-core\.js\?v=\d+/.test(sw) && /qa-chain\.js\?v=\d+/.test(sw), 'SW 预缓存对齐核心脚本版本');
 log(aichat.includes('生成内容仅供学习参考') && /local[\s\S]{0,120}本地知识库[\s\S]{0,120}不构成投资建议/.test(core), '独立页与本地回落分支都补了免责');
+
+/* ---------- [0d] v176 智能体 Word 报告 ---------- */
+section('[0d] 智能体 Word 报告（v176）');
+log(html.includes('id="qc-export-word"'), '成果链有「导出智能体报告（Word）」按钮');
+log(chain.includes('function exportWord') && chain.includes("type: 'application/msword"), '导出用 application/msword MIME（纯前端零依赖）');
+log(chain.includes("'.doc'") && chain.includes('\\ufeff'), '下载 .doc 后缀且带 UTF-8 BOM（中文不乱码）');
+log(chain.includes('智能学伴 · 探究成果报告') && chain.includes('FINANCE INTELLIGENT AGENT'), '报告有智能体品牌抬头');
+log(chain.includes('function reportSerial') && chain.includes('IB-AGENT-'), '报告有唯一编号（出具感）');
+log(chain.includes('生成引擎') && chain.includes('glm-4-flash'), '报告署名生成引擎（一眼是智能体出具）');
+log(chain.includes('function buildReportHtml') && chain.includes('学伴观察'), '报告有依据真实数据的学伴观察归纳');
+log(chain.includes('function toolNames') && chain.includes('TOOL_DESC'), '报告列智能体工具调用清单');
+log(chain.includes('三、探究过程链'), '报告含过程链表');
+log(chain.includes('本报告在本机浏览器生成') && chain.includes('原文均未上传云端'), '报告含本机生成与隐私签章');
+log(/__ibankQaChain\s*=\s*\{[\s\S]*exportWord/.test(chain), '导出接口已暴露供验收核对');
+log(html.includes('qa-chain.js?v=176') && sw.includes('qa-chain.js?v=176'), 'qa-chain 带 ?v=176 且 SW 预缓存对齐');
+log(sw.includes("CACHE_VERSION = 'ibank-v57'"), 'SW 版本 v57');
 
 /* ---------- [1] 浏览器 ---------- */
 section('[1] 浏览器冒烟');
@@ -139,6 +155,18 @@ const toolEvidence = await page.evaluate(() => {
 });
 log(toolEvidence.val == null, '仅工具调用时 e.case 分数仍为 null（不冒充得分）');
 log(/投行工具调用/.test(toolEvidence.ev) && /转股价值/.test(toolEvidence.ev), '工具调用进 E 维证据串（含工具名）→ ' + toolEvidence.ev);
+
+// v176：报告接口可用 + 报告内容含智能体出具要素（用真实本机数据生成）
+log(await page.evaluate(() => typeof window.__ibankQaChain.buildReportHtml === 'function'), '报告生成接口已暴露');
+const report = await page.evaluate(() => {
+  const r = window.__ibankQaChain.buildReportHtml();
+  return { html: r.html, serial: r.serial };
+});
+log(/IB-AGENT-\d{8}-[0-9A-F]{4}/.test(report.serial), '报告编号格式正确 → ' + report.serial);
+log(report.html.includes('智能学伴 · 探究成果报告') && report.html.includes('生成引擎'), '报告 HTML 含品牌抬头与生成引擎署名');
+log(report.html.includes('学伴观察') && report.html.includes('探究过程链'), '报告含学伴观察与过程链');
+log(report.html.includes('本报告在本机浏览器生成'), '报告含本机生成/隐私签章');
+log(!/<script/i.test(report.html), '报告 HTML 无脚本注入（安全）');
 
 // 布局
 const overflow1440 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
