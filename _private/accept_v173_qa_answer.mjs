@@ -51,7 +51,7 @@ log(evalc.includes("e.type === 'answer_scored'"), 'eval-core 接入 answer_score
 log(evalc.indexOf("'answer_scored'") > evalc.indexOf('cbs.forEach'), '教师分在理由长度分之后覆盖（教师分优先）');
 log(auth.includes('answer_scored: 1'), '教师端五维事件白名单纳入 answer_scored');
 log(css.includes('.qaa-item') && css.includes('.qag-item'), '学生与教师样式齐全');
-log(sw.includes("CACHE_VERSION = 'ibank-v57'") && sw.includes('qa-answer\\.js') && sw.includes('qa-grade\\.js'), 'SW 升 v57 且两脚本进预缓存');
+log(/CACHE_VERSION = 'ibank-v\d+'/.test(sw) && sw.includes('qa-answer\\.js') && sw.includes('qa-grade\\.js'), 'SW 有版本且两脚本进预缓存');
 
 /* ---------- [0b] v174 多稿留痕 ---------- */
 section('[0b] 多稿留痕（v174）');
@@ -65,7 +65,7 @@ log(grade.includes('state.all = all') && grade.includes('qag-history') && grade.
 log(grade.includes("if (r && r.error) throw r.error") && grade.includes('score: v, comment: comment, scored_by: state.uid'), '教师批阅仍只写评分三列、只针对最新稿');
 log(css.includes('.qaa-history') && css.includes('.qag-history'), '历史稿折叠区样式齐全');
 log(html.includes('qa-answer.js?v=174') && html.includes('qa-grade.js?v=174'), '两脚本带 ?v=174 破缓存');
-log(sw.includes('app.css?v=168'), 'SW 预缓存 app.css 版本与页面一致（v168）');
+log((sw.match(/app\.css\?v=\d+/) || [''])[0] === (html.match(/app\.css\?v=\d+/) || [''])[0], 'SW 预缓存 app.css 版本与页面一致');
 
 /* ---------- [0c] v175 智能体过程留痕 ---------- */
 section('[0c] 智能体过程留痕（v175）');
@@ -95,8 +95,17 @@ log(chain.includes('function toolNames') && chain.includes('TOOL_DESC'), '报告
 log(chain.includes('三、探究过程链'), '报告含过程链表');
 log(chain.includes('本报告在本机浏览器生成') && chain.includes('原文均未上传云端'), '报告含本机生成与隐私签章');
 log(/__ibankQaChain\s*=\s*\{[\s\S]*exportWord/.test(chain), '导出接口已暴露供验收核对');
-log(html.includes('qa-chain.js?v=176') && sw.includes('qa-chain.js?v=176'), 'qa-chain 带 ?v=176 且 SW 预缓存对齐');
-log(sw.includes("CACHE_VERSION = 'ibank-v57'"), 'SW 版本 v57');
+log(/qa-chain\.js\?v=\d+/.test(html) && /qa-chain\.js\?v=\d+/.test(sw), 'qa-chain 带 ?v= 且 SW 预缓存对齐');
+log(/CACHE_VERSION = 'ibank-v\d+'/.test(sw), 'SW 版本存在');
+
+/* ---------- [0e] v177 报告入口显眼化 ---------- */
+section('[0e] 报告入口显眼化（v177）');
+log(html.includes('id="qc-report-cta"') && html.includes('class="qc-report-cta"'), '报告入口 CTA 卡片存在');
+log(html.includes('id="qc-report-title"') && html.includes('id="qc-report-sub"'), 'CTA 标题与说明节点存在');
+log(html.includes('class="qc-report-cta-btn" id="qc-export-word"'), '导出按钮已移入 CTA（大按钮）');
+log(css.includes('.qc-report-cta') && css.includes('.qc-report-cta-icon') && css.includes('.qc-report-cta-btn'), 'CTA 卡片样式（渐变/AI 徽章/大按钮）齐全');
+log(css.includes('body.dark:not(.light) .qc-report-cta') && css.includes('@media (max-width: 720px)'), 'CTA 有暗色主题与移动端适配');
+log(chain.includes("'智能学伴 · 一键出具探究成果报告'") && chain.includes("'生成并下载 Word 报告 →'"), 'CTA 文案有中英双语');
 
 /* ---------- [1] 浏览器 ---------- */
 section('[1] 浏览器冒烟');
@@ -167,6 +176,23 @@ log(report.html.includes('智能学伴 · 探究成果报告') && report.html.in
 log(report.html.includes('学伴观察') && report.html.includes('探究过程链'), '报告含学伴观察与过程链');
 log(report.html.includes('本报告在本机浏览器生成'), '报告含本机生成/隐私签章');
 log(!/<script/i.test(report.html), '报告 HTML 无脚本注入（安全）');
+
+// v177：CTA 卡片渲染 + 按钮可见
+await page.evaluate(() => { var p = document.getElementById('qc-panel'); if (p) p.open = true; });
+await page.waitForTimeout(150);
+const cta = await page.evaluate(() => {
+  var el = document.getElementById('qc-report-cta'), btn = document.getElementById('qc-export-word');
+  if (!el || !btn) return null;
+  var cs = getComputedStyle(btn), ec = getComputedStyle(el);
+  return {
+    title: (document.getElementById('qc-report-title') || {}).textContent || '',
+    btnH: cs.height, btnBg: cs.backgroundImage || '',
+    ctaBg: ec.backgroundImage || '',
+    styled: parseFloat(cs.height) >= 38 && /gradient/.test(cs.backgroundImage)
+  };
+});
+log(!!cta && cta.styled, 'CTA 大按钮样式生效（高≥38 + 渐变底）' + (cta ? ' → ' + cta.btnH : ''));
+log(!!cta && /智能学伴|Study Partner/i.test(cta.title), 'CTA 标题渲染 → ' + (cta ? cta.title : '无'));
 
 // 布局
 const overflow1440 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

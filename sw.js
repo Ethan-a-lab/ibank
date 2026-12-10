@@ -15,7 +15,7 @@
  * 注意：Service Worker 只在 https 或 localhost 下生效；双击 file:// 打开时注册会被跳过。
  */
 
-const CACHE_VERSION = 'ibank-v57';   // v176 智能体报告：成果链一键导出「智能学伴 Word 报告」（品牌抬头/报告编号/过程链/工具清单/证据串）
+const CACHE_VERSION = 'ibank-v58';   // v177 智能体报告显眼入口：成果链顶部 CTA 大卡片（AI 徽章/大按钮），app.css v169
 const CACHE_NAME = `ibank-shell-${CACHE_VERSION}`;   // v154 误删此行，2026-11-28 20:22 恢复
 
 /* ★总开关：想把 PWA 停掉，只把这个 true 改成 false，然后推送一次。
@@ -39,7 +39,7 @@ const PRECACHE_URLS = [
   './ibank-game.html',
   './uc.html',
   './manifest.webmanifest',
-  './static/app.css?v=168',
+  './static/app.css?v=169',
   './static/app-core.js?v=175',
   './static/app-auth.js?v=175',
   './static/i18n.css?v=167',
@@ -53,7 +53,7 @@ const PRECACHE_URLS = [
   './static/bond.css',
   './static/eval-core.js?v=175',
   './static/eval.css',
-  './static/qa-chain.js?v=176',
+  './static/qa-chain.js?v=177',
   './static/qa-answer.js',
   './static/qa-grade.js',
   './static/forum-rubric.js',

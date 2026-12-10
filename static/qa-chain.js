@@ -284,8 +284,14 @@
     var st = q('qc-save'), ex = q('qc-export'), cl = q('qc-clear'), exw = q('qc-export-word');
     if (st) st.textContent = L('保存这一轮对话', 'Save this conversation');
     if (ex) ex.textContent = L('导出成果链', 'Export chain');
-    if (exw) exw.textContent = L('导出智能体报告（Word）', 'Export agent report (Word)');
+    if (exw) exw.textContent = L('生成并下载 Word 报告 →', 'Generate & download Word report →');
     if (cl) cl.textContent = L('清空', 'Clear');
+    /* v177：CTA 卡片文案 */
+    var ctaT = q('qc-report-title'), ctaS = q('qc-report-sub');
+    if (ctaT) ctaT.textContent = L('智能学伴 · 一键出具探究成果报告', 'AI Study Partner · One-click Inquiry Report');
+    if (ctaS) ctaS.textContent = L(
+      '把提问、工具调用、质疑修正与批阅汇编成一份可提交的 Word 报告 · 本机生成、原文不上云',
+      'Turn your questions, tool calls, challenges and feedback into a submittable Word report — generated on this device, no transcript uploaded');
     var tt = root.querySelector('.qc-sum-t');
     if (tt) tt.textContent = L('探究成果链', 'Inquiry chain');
     renderShare();

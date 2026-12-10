@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-title" content="iBank">
   <link rel="apple-touch-icon" href="static/icons/apple-touch-icon.png">
   <!-- PWA:end -->
-  <link rel="stylesheet" href="static/app.css?v=168">
+  <link rel="stylesheet" href="static/app.css?v=169">
   <link rel="stylesheet" href="static/eval.css">
   <link rel="stylesheet" href="static/bond.css">
   <link rel="stylesheet" href="static/i18n.css?v=167">
@@ -446,6 +446,16 @@
           <div class="qc-body">
             <div class="qc-lead">系统只自动记录<b>次数与轮次</b>（不问你写了什么）；<b>对话原文只有你自己点「保存这一轮」才会存到本机</b>，随时可删、可导出。<b>你可以另写一段「探究小结」</b>——那是你自己的话，授权后才给老师看；AI 对话原文与质疑理由原文不上传。</div>
 
+            <!-- v177：智能体报告显眼入口（CTA），放在面板顶部第一眼就能看到 -->
+            <div class="qc-report-cta" id="qc-report-cta">
+              <div class="qc-report-cta-icon" aria-hidden="true">AI</div>
+              <div class="qc-report-cta-body">
+                <div class="qc-report-cta-title" id="qc-report-title">智能学伴 · 一键出具探究成果报告</div>
+                <div class="qc-report-cta-sub" id="qc-report-sub">把提问、工具调用、质疑修正与批阅汇编成一份可提交的 Word 报告 · 本机生成、原文不上云</div>
+              </div>
+              <button type="button" class="qc-report-cta-btn" id="qc-export-word">生成并下载 Word 报告 →</button>
+            </div>
+
             <div class="qc-sec">
               <h4>① 过程统计 <span class="qc-tag">自动 · 只记数字</span></h4>
               <div class="qc-stats" id="qc-stats"></div>
@@ -457,7 +467,6 @@
               <div class="qc-actions">
                 <button type="button" class="sim-btn primary" id="qc-save">保存这一轮对话</button>
                 <button type="button" class="sim-btn ghost" id="qc-export">导出成果链</button>
-                <button type="button" class="sim-btn ghost" id="qc-export-word">导出智能体报告（Word）</button>
                 <button type="button" class="sim-btn ghost" id="qc-clear">清空</button>
               </div>
               <div class="qc-list" id="qc-list"></div>
@@ -3958,7 +3967,7 @@ body.dark #p-game .mode-panel{
   <script src="static/eval-core.js?v=175"></script>
   <script src="static/bond-core.js"></script>
   <!-- 探究成果链（专家建议④ · v141）：依赖 app-core 的 __ibankQaDump 只读接口 -->
-  <script src="static/qa-chain.js?v=176"></script>
+  <script src="static/qa-chain.js?v=177"></script>
   <!-- 主题讨论伦理量规（专家建议③ · E 维 · v142）：依赖 app-forum 的 state -->
   <script src="static/forum-rubric.js"></script>
   <!-- 课堂作答 · 学生端与教师批阅（v173 · 专家建议③④）：依赖 __ibankCloud 与 qa_answers 表 -->

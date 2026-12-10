@@ -804,9 +804,9 @@ python _private/site_files.py baseline
   ⑥ **验收**：新增 `_private/accept_v173_qa_answer.mjs` **30/30 全过**（静态 19 + 浏览器 11：面板挂载、模块接口、0 JS 错误、1440/390 无溢出、无证据 null 不冒充、教师分 73 覆盖理由长度分、越界分忽略）。回归 v172 42/42、v170 24/24、v141 33/33、v156 39/39（后者唯一失败为写死 `ibank-v4\d` / `?v=15[6-9]` 的过期断言，已改为随版本递增）。
   ⑦ **上线前置条件（重要）**：a) 用户在 CloudBase 控制台 SQL 编辑器跑 `db/qa_answers.sql`；b) 本地 commit 后**由用户自己 push**（Agent 不擅自推）；c) 推送后学生在答疑页展开「课堂作答」提交一稿，教师在后台展开「课堂作答 · 教师批阅」给分，学生刷新应看到分数与评语；d) 教师端五维 E 维的「情境判断与理由」证据串应显示「教师批阅 N 稿 · 教师分优先」。
 
-## 专家四条建议进度（截至 v176）
+## 专家四条建议进度（截至 v177）
 
-| # | 建议 | 状态（v176 更新） |
+| # | 建议 | 状态（v177 更新） |
 |---|---|---|
 | 1 | 界面登录（学生端/教师端） | 完成（v132–v135，已上线） |
 | 2 | 软著去掉敏感测评模块 | 完成（v133，站点零命中；归档包当前 README 已清理，历史快照留档不动） |
@@ -818,6 +818,8 @@ python _private/site_files.py baseline
 **v175（2026-12-10 · 已 commit `a599f9f` 并由用户 push、线上 SW v56）**：智能体过程留痕——把 Function Calling 的 `tool_used` 事件接进成果链与 E 维，凸显"真智能体"。改动文件：`static/app-core.js`（主站答疑 tool 事件埋点 + 本地回落免责）、`ai-chat.html`（独立页埋点带 typeof 防护 + 免责）、`static/app-auth.js`（AV_TYPES 加 `tool_used` + 教师摘要加"工具调用"列 + 中英文案）、`static/eval-core.js`（e.case 证据串追加工具调用，分数口径零改动）、`static/qa-chain.js`（toolEvents/stats.toolN/统计卡/探究解读/授权摘要 `tools` 字段与指纹）、`sw.js`（v55→v56，四核心脚本预缓存 ?v=175）、`index.html`（四脚本 ?v=175）。**隐私**：埋点 detail 只含 `{name,cn}` 工具名，不含算式/参数/对话原文；无 `tool_used` 时 e.case 仍为 null，不用工具次数冒充得分。**无需改云函数**（复用现有 `{type:'tool'}` 事件）。待本地验收 + 用户自行 push。
 
 **v176（2026-12-10 · 本地已 commit，待用户 push）**：智能体 Word 报告——成果链新增「导出智能体报告（Word）」按钮，把本机真实过程数据一键出具成正式报告，让"一眼就是智能体出的"：`static/qa-chain.js`（新增 `exportWord()` / `buildReportHtml()` / `toolNames()` / `reportSerial()`；报告含蓝色品牌抬头「智能学伴 · 探究成果报告」+ 报告编号 `IB-AGENT-日期-4位` + 生成引擎署名 glm-4-flash + 依据真实数字的「学伴观察」+ 过程链表 + 工具调用清单 + 本人保存的对话 + 质疑修正 + 自写小结 + E 维证据串 + 本机生成/隐私签章）、`index.html`（成果链加 `qc-export-word` 按钮）、`sw.js`（v56→v57，qa-chain 预缓存 ?v=176）、`_private/accept_v173_qa_answer.mjs`（[0d] 段 13 条静态断言 + 浏览器报告内容断言；旧版本断言行改兼容）。**纯前端零依赖**：Blob MIME `application/msword` + `.doc` + UTF-8 BOM，Word/WPS 可打开；不改云函数、不动数据库、不上云原文。验收：v173 76/76（连跑 3 次稳定）、v172 42/42、v170 24/24、v141 33/33 全绿；真机下载验证 `verify_v176_doc.mjs` 12/12（含 BOM、抬头、引擎、编号、观察、过程链、工具、对话、小结、签章、无脚本注入）。**待用户本人在校园网 push。**
+
+**v177（2026-12-10 · 本地已 commit，待用户 push）**：智能体报告入口显眼化——成果链面板顶部加 CTA 大卡片（`index.html` 新增 `#qc-report-cta`：AI 渐变徽章 + 大标题「智能学伴 · 一键出具探究成果报告」+ 一行说明 + 实心渐变主按钮；把原来混在小按钮行里的 `qc-export-word` 移入 CTA）、`static/app.css`（`.qc-report-cta` 系列样式：渐变底/左竖色条/徽章投影/按钮 hover 上浮/暗色主题/≤720px 按钮占满行）、`static/qa-chain.js`（CTA 文案中英双语，按钮文案改「生成并下载 Word 报告 →」）、`sw.js`（v57→v58，app.css 168→169、qa-chain 176→177）、`_private/accept_v173_qa_answer.mjs`（新增 [0e] 段 CTA 断言 + 浏览器按钮样式断言；app.css/QA 版本断言改兼容）。验收：v173 84/84、v172 42/42、v170 24/24、v141 33/33、真机下载 12/12 全绿。**待用户本人在校园网 push。**
 
 ### 旧表（截至 v156，留档）
 
