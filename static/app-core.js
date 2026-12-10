@@ -2095,7 +2095,7 @@ document.addEventListener('keydown', function (e) {
           var foot = document.createElement('span');
           foot.className = 'qf';
           foot.innerHTML = local
-            ? '来源：<b>本地知识库</b>（联网调用大模型失败时自动回落）'
+            ? '来源：<b>本地知识库</b>（联网调用大模型失败时自动回落） · 生成内容仅供学习参考，不构成投资建议'
             : '来源：<b>智谱 GLM + 课程知识库检索</b> · 生成内容仅供学习参考，不构成投资建议';
           b.bub.appendChild(foot);
           var aid = Date.now();
@@ -2150,7 +2150,15 @@ document.addEventListener('keydown', function (e) {
           log.scrollTop = log.scrollHeight;
         }, function (ev) {
           /* v168 智能体事件：工具调用入轨迹，供依据面板展示 */
-          if (ev && ev.type === 'tool') agentTools.push(ev);
+          if (ev && ev.type === 'tool') {
+            agentTools.push(ev);
+            /* v175 过程留痕：智能体工具调用进成果链与 E 维证据串。
+               detail 只记工具名（name/cn），不含算式、参数与对话原文——
+               口径与 qa-chain 一致：过程原文不出本机。 */
+            if (typeof window.__ibankTrack === 'function') {
+              try { window.__ibankTrack('tool_used', { name: ev.name || '', cn: ev.cn || '' }); } catch (e3) { /* 埋点失败不影响回答 */ }
+            }
+          }
         }).then(function () {
           if (aborted) { done(full || '（已停止生成）', false); return; }
           if (!full) { done(answer(q), true); return; }

@@ -353,6 +353,20 @@
         Out.ev['e.case'] = '教师批阅 ' + (Number(ad.n) || 1) + ' 稿 · 教师分优先';
       }
     }
+    /* v175：智能体工具调用（tool_used）作为过程证据追加到本观测点，只记次数与工具名，
+       绝不改 cv 分数口径——没有情境决策/教师分时 e.case 仍为 null，不用工具次数冒充得分。
+       detail 只有 {name, cn}，不含算式、参数与对话原文。 */
+    var tus = evs.filter(function (e) { return e && e.type === 'tool_used'; });
+    if (tus.length) {
+      var tn = tus.length;
+      var tnames = [];
+      tus.forEach(function (e) {
+        var td = detOf(e), nm = td.cn || td.name || '';
+        if (nm && tnames.indexOf(nm) === -1) tnames.push(nm);
+      });
+      var tseg = tn + ' 次投行工具调用' + (tnames.length ? '（' + tnames.join('/') + '）' : '');
+      Out.ev['e.case'] = Out.ev['e.case'] ? (Out.ev['e.case'] + ' · ' + tseg) : tseg;
+    }
     Out.val['e.case'] = cv;
 
     /* 主题讨论 · 伦理量规（v142）：由 forum-rubric.js 在本机现算并写入 ibank_forum_etalk。

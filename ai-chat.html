@@ -272,7 +272,14 @@
           if (obj.content && typeof obj.content === 'string') {
             render(fullText + obj.content);
           }
-          if (obj.type === 'tool') tools.push(obj);
+          if (obj.type === 'tool') {
+            tools.push(obj);
+            /* v175 过程留痕：独立页未引 app-auth.js，无 __ibankTrack 时静默跳过（不影响答疑）；
+               主站答疑页由 app-core.js 同名埋点上云。detail 只记工具名，不含算式/原文。 */
+            if (typeof window.__ibankTrack === 'function') {
+              try { window.__ibankTrack('tool_used', { name: obj.name || '', cn: obj.cn || '' }); } catch (e4) {}
+            }
+          }
           if (obj.type === 'meta') meta = obj;
           if (obj.type === 'error' || obj.error) {
             render(fullText || 'AI问答功能正在迭代优化中，敬请期待');
@@ -283,6 +290,13 @@
       if (!fullText) render('（无返回内容）');
       history.push({ role: 'assistant', content: fullText });
       renderTrace(meta, tools);
+      /* v175：与主站 done() 口径一致的生成内容免责（此前独立页缺失）。 */
+      var disc = document.createElement('div');
+      disc.className = 'trace-row';
+      disc.style.cssText = 'font-size:12px;opacity:.7;margin-top:6px';
+      disc.textContent = '生成内容仅供学习参考，不构成投资建议';
+      body.appendChild(disc);
+      body.scrollTop = body.scrollHeight;
     } catch (err) {
       render(fullText || 'AI问答功能正在迭代优化中，敬请期待');
     } finally {

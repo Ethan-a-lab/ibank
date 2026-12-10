@@ -15,7 +15,7 @@
  * 注意：Service Worker 只在 https 或 localhost 下生效；双击 file:// 打开时注册会被跳过。
  */
 
-const CACHE_VERSION = 'ibank-v55';   // v174 多稿留痕：修订改为 INSERT 新稿（旧稿保留），教师端可逐稿回看；评分回流 E 维不变
+const CACHE_VERSION = 'ibank-v56';   // v175 智能体过程留痕：tool_used 埋点进成果链/E维证据串/教师摘要；四个核心脚本 ?v=175
 const CACHE_NAME = `ibank-shell-${CACHE_VERSION}`;   // v154 误删此行，2026-11-28 20:22 恢复
 
 /* ★总开关：想把 PWA 停掉，只把这个 true 改成 false，然后推送一次。
@@ -40,8 +40,8 @@ const PRECACHE_URLS = [
   './uc.html',
   './manifest.webmanifest',
   './static/app.css?v=168',
-  './static/app-core.js',
-  './static/app-auth.js',
+  './static/app-core.js?v=175',
+  './static/app-auth.js?v=175',
   './static/i18n.css?v=167',
   './static/i18n-dict.js?v=167',
   './static/i18n.js?v=167',
@@ -51,9 +51,9 @@ const PRECACHE_URLS = [
   './static/timeline.js',
   './static/bond-core.js',
   './static/bond.css',
-  './static/eval-core.js',
+  './static/eval-core.js?v=175',
   './static/eval.css',
-  './static/qa-chain.js',
+  './static/qa-chain.js?v=175',
   './static/qa-answer.js',
   './static/qa-grade.js',
   './static/forum-rubric.js',

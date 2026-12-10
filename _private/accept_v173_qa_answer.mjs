@@ -29,6 +29,9 @@ const auth = fs.readFileSync('static/app-auth.js', 'utf8');
 const css = fs.readFileSync('static/app.css', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 const sql = fs.readFileSync('db/qa_answers.sql', 'utf8');
+const core = fs.readFileSync('static/app-core.js', 'utf8');   // v175 过程留痕
+const chain = fs.readFileSync('static/qa-chain.js', 'utf8');
+const aichat = fs.readFileSync('ai-chat.html', 'utf8');
 
 log(html.includes('id="qa-answer-box"') && html.includes('id="qa-grade-fold"'), '学生作答面板与教师批阅面板都已挂载');
 log(html.includes('id="qa-prompt"') && html.includes('id="qa-body"') && html.includes('id="qa-submit"'), '学生作答表单字段齐全');
@@ -48,7 +51,7 @@ log(evalc.includes("e.type === 'answer_scored'"), 'eval-core 接入 answer_score
 log(evalc.indexOf("'answer_scored'") > evalc.indexOf('cbs.forEach'), '教师分在理由长度分之后覆盖（教师分优先）');
 log(auth.includes('answer_scored: 1'), '教师端五维事件白名单纳入 answer_scored');
 log(css.includes('.qaa-item') && css.includes('.qag-item'), '学生与教师样式齐全');
-log(sw.includes("CACHE_VERSION = 'ibank-v55'") && sw.includes('qa-answer\\.js') && sw.includes('qa-grade\\.js'), 'SW 升 v55 且两脚本进预缓存');
+log(sw.includes("CACHE_VERSION = 'ibank-v56'") && sw.includes('qa-answer\\.js') && sw.includes('qa-grade\\.js'), 'SW 升 v56 且两脚本进预缓存');
 
 /* ---------- [0b] v174 多稿留痕 ---------- */
 section('[0b] 多稿留痕（v174）');
@@ -63,6 +66,21 @@ log(grade.includes("if (r && r.error) throw r.error") && grade.includes('score: 
 log(css.includes('.qaa-history') && css.includes('.qag-history'), '历史稿折叠区样式齐全');
 log(html.includes('qa-answer.js?v=174') && html.includes('qa-grade.js?v=174'), '两脚本带 ?v=174 破缓存');
 log(sw.includes('app.css?v=168'), 'SW 预缓存 app.css 版本与页面一致（v168）');
+
+/* ---------- [0c] v175 智能体过程留痕 ---------- */
+section('[0c] 智能体过程留痕（v175）');
+log(/__ibankTrack\('tool_used'/.test(core), '主站答疑：工具调用埋点 tool_used');
+log(/__ibankTrack\('tool_used'/.test(aichat) && aichat.includes('typeof window.__ibankTrack'), '独立页埋点带 typeof 防护（未引 auth 时静默跳过）');
+log(/tool_used:\s*1/.test(auth), '教师端事件白名单纳入 tool_used');
+log(/type === 'tool_used'/.test(evalc) && /次投行工具调用/.test(evalc), 'e.case 证据串追加工具调用（不改分数）');
+log(evalc.indexOf("type === 'tool_used'") > evalc.indexOf("type === 'answer_scored'"), '工具证据在教师分之后追加（顺序不覆盖分数）');
+log(chain.includes('function toolEvents') && chain.includes('s.toolN = toolEvents()'), '成果链独立统计 tool_used（不混入提问数）');
+log(chain.includes("L('工具调用'") && chain.includes('tools: s.toolN'), '成果链统计卡与授权摘要都含工具次数');
+log(auth.includes("tools: num('tools')") && auth.includes("'sessions', 'tools'"), '教师端摘要新增工具调用列');
+log(/name:\s*ev\.name \|\| '', cn:\s*ev\.cn/.test(core), '埋点 detail 只含工具名（不含算式/对话原文）');
+log(html.includes('app-core.js?v=175') && html.includes('app-auth.js?v=175') && html.includes('eval-core.js?v=175') && html.includes('qa-chain.js?v=175'), '四核心脚本带 ?v=175 破缓存');
+log(sw.includes('app-core.js?v=175') && sw.includes('qa-chain.js?v=175'), 'SW 预缓存对齐 ?v=175');
+log(aichat.includes('生成内容仅供学习参考') && /local[\s\S]{0,120}本地知识库[\s\S]{0,120}不构成投资建议/.test(core), '独立页与本地回落分支都补了免责');
 
 /* ---------- [1] 浏览器 ---------- */
 section('[1] 浏览器冒烟');
@@ -109,6 +127,18 @@ const badScore = await page.evaluate(() => {
   return out && out.val ? out.val['e.case'] : 'error';
 });
 log(badScore == null, '越界分数被忽略，不冒充');
+
+// v175：仅有工具调用时，e.case 分数仍为 null（不用工具次数冒充得分），但证据串出现工具名
+const toolEvidence = await page.evaluate(() => {
+  const evs = [
+    { type: 'tool_used', detail: JSON.stringify({ name: 'calculate_conversion_value', cn: '转股价值' }), ts: 1 },
+    { type: 'tool_used', detail: JSON.stringify({ name: 'calculate_issue_price', cn: '市盈率定价' }), ts: 2 }
+  ];
+  const out = window.__ibankEvalCompute({ evs });
+  return { val: out && out.val ? out.val['e.case'] : 'error', ev: out && out.ev ? out.ev['e.case'] : '' };
+});
+log(toolEvidence.val == null, '仅工具调用时 e.case 分数仍为 null（不冒充得分）');
+log(/投行工具调用/.test(toolEvidence.ev) && /转股价值/.test(toolEvidence.ev), '工具调用进 E 维证据串（含工具名）→ ' + toolEvidence.ev);
 
 // 布局
 const overflow1440 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

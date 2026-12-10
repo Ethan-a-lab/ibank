@@ -804,9 +804,9 @@ python _private/site_files.py baseline
   ⑥ **验收**：新增 `_private/accept_v173_qa_answer.mjs` **30/30 全过**（静态 19 + 浏览器 11：面板挂载、模块接口、0 JS 错误、1440/390 无溢出、无证据 null 不冒充、教师分 73 覆盖理由长度分、越界分忽略）。回归 v172 42/42、v170 24/24、v141 33/33、v156 39/39（后者唯一失败为写死 `ibank-v4\d` / `?v=15[6-9]` 的过期断言，已改为随版本递增）。
   ⑦ **上线前置条件（重要）**：a) 用户在 CloudBase 控制台 SQL 编辑器跑 `db/qa_answers.sql`；b) 本地 commit 后**由用户自己 push**（Agent 不擅自推）；c) 推送后学生在答疑页展开「课堂作答」提交一稿，教师在后台展开「课堂作答 · 教师批阅」给分，学生刷新应看到分数与评语；d) 教师端五维 E 维的「情境判断与理由」证据串应显示「教师批阅 N 稿 · 教师分优先」。
 
-## 专家四条建议进度（截至 v174）
+## 专家四条建议进度（截至 v175）
 
-| # | 建议 | 状态（v174 更新） |
+| # | 建议 | 状态（v175 更新） |
 |---|---|---|
 | 1 | 界面登录（学生端/教师端） | 完成（v132–v135，已上线） |
 | 2 | 软著去掉敏感测评模块 | 完成（v133，站点零命中；归档包当前 README 已清理，历史快照留档不动） |
@@ -814,6 +814,8 @@ python _private/site_files.py baseline
 | 4 | 成果链 | 完成（v140 留痕 + v141 成果链 + v154 质疑/修正 + v156 授权摘要 + v172 小结 + v173 作答多稿留痕与批阅反馈） |
 
 **v174（2026-12-09 · 本地已 commit，未 push）**：多稿留痕代码修复 + 断言更新。改动文件：`db/qa_answers.sql`（追加 rev 触发器）、`db/qa_answers_rev.sql`（新增增量函数，供控制台执行）、`static/qa-answer.js`（INSERT 留痕 + 历史稿分组）、`static/qa-grade.js`（全量留档 + 历史稿回看）、`static/app.css`（历史稿样式）、`sw.js`（v54→v55，app.css 预缓存 156→168）、`index.html`（两脚本 ?v=174）、`_private/accept_v173_qa_answer.mjs`（删过期脚本断言、加 11 条留痕断言）。验收：v173 43/43、v172 42/42、v170 24/24、v156 39/39、v141 33/33 全绿。**待用户在校园网自行 push + 控制台执行增量 SQL + 真机验证。**
+
+**v175（2026-12-10 · 本地已改，未 commit、未 push）**：智能体过程留痕——把 Function Calling 的 `tool_used` 事件接进成果链与 E 维，凸显"真智能体"。改动文件：`static/app-core.js`（主站答疑 tool 事件埋点 + 本地回落免责）、`ai-chat.html`（独立页埋点带 typeof 防护 + 免责）、`static/app-auth.js`（AV_TYPES 加 `tool_used` + 教师摘要加"工具调用"列 + 中英文案）、`static/eval-core.js`（e.case 证据串追加工具调用，分数口径零改动）、`static/qa-chain.js`（toolEvents/stats.toolN/统计卡/探究解读/授权摘要 `tools` 字段与指纹）、`sw.js`（v55→v56，四核心脚本预缓存 ?v=175）、`index.html`（四脚本 ?v=175）。**隐私**：埋点 detail 只含 `{name,cn}` 工具名，不含算式/参数/对话原文；无 `tool_used` 时 e.case 仍为 null，不用工具次数冒充得分。**无需改云函数**（复用现有 `{type:'tool'}` 事件）。待本地验收 + 用户自行 push。
 
 ### 旧表（截至 v156，留档）
 

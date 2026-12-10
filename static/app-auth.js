@@ -927,7 +927,7 @@ emitted = target;
          进取数范围——教师端 s.digest（错题消化率）由此还原，只统计 v160 后「答错入本」的错题。 */
       var AV_TYPES = { quiz: 1, module: 1, ipo: 1, bond: 1, project: 1, cb_decision: 1, trade: 1, study: 1, etalk: 1, answer_scored: 1,
         wb_add: 1, wb_master: 1, wb_unmaster: 1, wb_del: 1,
-        case_decision: 1 };   /* v161：案例库通用决策卡（E 维 e.case），与 cb_decision 同口径 */
+        case_decision: 1, tool_used: 1 };   /* v175：智能体工具调用（E 维 e.case 证据串辅助，detail 只有工具名、不参与算分） */
       var AV_DIMS = [
         { k: 'K', zh: '知识整合', en: 'Knowledge', line: 75 },
         { k: 'D', zh: '决策预判', en: 'Decision', line: 70 },
@@ -1351,7 +1351,7 @@ emitted = target;
           empty: '暂无学生授权上传摘要。学生在答疑页「探究成果链 → ④ 教师可见摘要」里主动授权后，这里才会显示。',
           students: '授权学生', asks: '累计提问', chain: '追问/改问', challenge: '质疑/修正',
           avg: '平均提问字数', student: '学生', cls: '班级', questions: '提问', follow: '追问',
-          revise: '改问', regen: '重生成', challengeC: '质疑', fixC: '修正', sessions: '会话',
+          revise: '改问', regen: '重生成', challengeC: '质疑', fixC: '修正', sessions: '会话', tools: '工具调用',
           na: '待授权', privacy: '只显示学生授权上传的结构化数字与其自写的探究小结；AI 对话原文与质疑理由原文不上传、不可见。',
           emptySnap: '空快照·待续传',
           reflection: '探究小结（学生自写）', goal: '想弄清什么', why: '为什么改问',
@@ -1363,7 +1363,7 @@ emitted = target;
           empty: 'No student has shared a summary yet. This view fills in once students opt in via “Inquiry chain → ④ Shared summary” on the Q&A page.',
           students: 'Students', asks: 'Total questions', chain: 'Follow-ups / revisions', challenge: 'Challenges / fixes',
           avg: 'Avg. question length', student: 'Student', cls: 'Class', questions: 'Questions', follow: 'Follow-ups',
-          revise: 'Revisions', regen: 'Regens', challengeC: 'Challenges', fixC: 'Fixes', sessions: 'Sessions',
+          revise: 'Revisions', regen: 'Regens', challengeC: 'Challenges', fixC: 'Fixes', sessions: 'Sessions', tools: 'Tool calls',
           na: 'Not shared', privacy: 'Only shared numbers and the reflection students wrote themselves are shown. The AI transcript and challenge reasons are never uploaded or visible.',
           emptySnap: 'empty snapshot · resyncing',
           reflection: 'Reflections (written by students)', goal: 'What I wanted to find out', why: 'Why I rephrased',
@@ -1405,7 +1405,7 @@ emitted = target;
             uid: String(e.uid), profile: p, ts: ts, empty: emptySnap,
             n: num('n'), turns: num('turns'), follow: num('follow'), revise: num('revise'),
             regen: num('regen'), challenge: num('challenge'), fix: num('fix'),
-            sessions: num('sessions'), avgq: num('avgq'), rv: num('rv'), sum: sm
+            sessions: num('sessions'), avgq: num('avgq'), rv: num('rv'), sum: sm, tools: num('tools')
           };
           var prev = byUid[row.uid];
           if (!prev || row.ts >= prev.ts) byUid[row.uid] = row;
@@ -1433,14 +1433,14 @@ emitted = target;
           + kpi(qcT('chain'), sum('follow') + ' / ' + sum('revise'))
           + kpi(qcT('challenge'), sum('challenge') + ' / ' + sum('fix')) + '</div>';
         h += '<table class="pj-bt-tb avb-tb"><thead><tr><th>' + esc(qcT('student')) + '</th><th>' + esc(qcT('cls')) + '</th>'
-          + ['questions', 'follow', 'revise', 'regen', 'challengeC', 'fixC', 'sessions'].map(function (k) {
+          + ['questions', 'follow', 'revise', 'regen', 'challengeC', 'fixC', 'sessions', 'tools'].map(function (k) {
             return '<th>' + esc(qcT(k)) + '</th>';
           }).join('') + '<th>' + esc(qcT('avg')) + '</th></tr></thead><tbody>';
         rows.sort(function (a, b) { return b.n - a.n; }).forEach(function (r) {
           h += '<tr><td>' + esc(r.profile.name)
           + (r.empty ? '<span class="qc-na">' + esc(qcT('emptySnap')) + '</span>' : '')
           + '</td><td>' + esc(clsEn(r.profile.cls)) + '</td>'
-            + [r.n, r.follow, r.revise, r.regen, r.challenge, r.fix, r.sessions].map(function (v) {
+            + [r.n, r.follow, r.revise, r.regen, r.challenge, r.fix, r.sessions, r.tools].map(function (v) {
               return '<td class="num">' + v + '</td>';
             }).join('') + '<td class="num">' + r.avgq + '</td></tr>';
         });

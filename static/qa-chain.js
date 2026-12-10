@@ -53,6 +53,13 @@
     if (!Array.isArray(evs)) return [];
     return evs.filter(function (e) { return e && e.type === 'qa'; });
   }
+  /* v175：智能体工具调用（tool_used）独立于 qa 事件统计——不混进提问次数，
+     只记次数；detail 里的工具名只用于 E 维证据串，本模块不读、不展示原文。 */
+  function toolEvents() {
+    var evs = ls(EVKEY, []);
+    if (!Array.isArray(evs)) return [];
+    return evs.filter(function (e) { return e && e.type === 'tool_used'; });
+  }
   function parseDetail(e) {
     if (!e || !e.detail) return {};
     try { return JSON.parse(e.detail); } catch (x) { return {}; }
@@ -79,6 +86,7 @@
     });
     s.sessions = Object.keys(s.sids).length;
     s.avgQ = s.n ? Math.round(s.lenSum / s.n) : 0;
+    s.toolN = toolEvents().length;   // v175：智能体工具调用次数（独立于提问统计）
     return s;
   }
 
@@ -91,6 +99,7 @@
       { k: L('追问', 'Follow-ups'), v: s.follow, u: L('次', 'x') },
       { k: L('改问重提', 'Rephrased'), v: s.revise, u: L('次', 'x') },
       { k: L('要求重生成', 'Regenerated'), v: s.regen, u: L('次', 'x') },
+      { k: L('工具调用', 'Tool calls'), v: s.toolN, u: L('次', 'x') },
       { k: L('平均提问', 'Avg. length'), v: s.avgQ, u: L('字', 'chars') }
     ];
     box.innerHTML = cards.map(function (c) {
@@ -119,6 +128,8 @@
           '<b>' + s.revise + '</b> rephrasings — you adjusted how you ask instead of accepting the first answer'));
         if (s.regen) parts.push(L('有 <b>' + s.regen + '</b> 次要求重生成——你对答案提出了质疑',
           '<b>' + s.regen + '</b> regenerations — you challenged the answer'));
+        if (s.toolN) parts.push(L('AI 自主调用了 <b>' + s.toolN + '</b> 次投行计算工具——每一步依据都可在回答的「依据与过程」里回看',
+          'The AI made <b>' + s.toolN + '</b> tool calls on its own — each step is reviewable under “Evidence & process”'));
         dim.innerHTML = '<div class="qc-dim-h">' + L('从数字看你的探究习惯', 'Your inquiry habits in numbers') + '</div><div class="qc-dim-b">'
           + (parts.length ? parts.join(L('；', '; ')) + L('。', '.') : L('目前是单轮提问，试着追问一句或换个说法再问，过程留痕会更丰富。',
              'Single-turn so far. Try a follow-up or rephrase the question to make your chain richer.'))
@@ -290,6 +301,9 @@
        只在学生真写了小结时才追加第 9 段——没写小结时 sig 与 v140 起的 8 段格式
        逐字节一致，老快照与既有断言都不受影响。 */
     var parts = [s.n, s.follow, s.revise, s.regen, ch, fx, s.sessions, s.avgQ];
+    /* v175：工具调用次数进指纹，学生仅调用工具（提问数不变）时也能续传给教师。
+       放末尾且只加一段，v172 的小结段逻辑不变。 */
+    parts.push(s.toolN || 0);
     if (sm) parts.push(sm.length + ':' + sm.slice(-24));
     return { ch: ch, fx: fx, sum: sm, sig: parts.join('|') };
   }
@@ -308,6 +322,7 @@
         window.__ibankTrack('qa_share', {
           n: s.n, turns: s.turns, follow: s.follow, revise: s.revise, regen: s.regen,
           challenge: pl.ch, fix: pl.fx, sessions: s.sessions, avgq: s.avgQ, rv: rv.length,
+          tools: s.toolN || 0,
           sum: pl.sum || undefined
         });
       } catch (e) { /* 上报失败不影响本机授权状态 */ }
@@ -348,6 +363,7 @@
         window.__ibankTrack('qa_share', {
           n: s.n, turns: s.turns, follow: s.follow, revise: s.revise, regen: s.regen,
           challenge: pl.ch, fix: pl.fx, sessions: s.sessions, avgq: s.avgQ, rv: rv.length,
+          tools: s.toolN || 0,
           sum: pl.sum || undefined
         });
       } catch (e) { /* 上报失败不阻断授权状态 */ }
